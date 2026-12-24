@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prevzemni pregled vozila</title>
+<meta name="claude:search" content="Aplikacija za prevzemni pregled rabljenih vozil prek Bluetooth OBD-II adapterja. Prebere VIN, kode napak, monitorje pripravljenosti in kilometre od brisanja napak, izmeri akumulator in prosti tek ter izda oceno zelena, rumena ali rdeča s poročilom. Vključuje simulator avta za preizkus brez adapterja. Podobno diagnostičnemu čitalcu kod napak.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mute:light-dark(#56606b,#9aa5b1);--line:light-dark(#e3e7ec,#2a3139);--card:light-dark(#f5f7f9,#171d23);--y:#ffd84a;--g:#1f9d55;--r:#d64545;--slate:light-dark(#3b4754,#c3ccd5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.05;margin:8px 0 4px;font-weight:800}
+h2{font-size:20px;margin:28px 0 10px}
+p{margin:6px 0}
+.mute{color:var(--mute)}
+button,select,input,textarea{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 18px;border-radius:10px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);font-weight:700;cursor:pointer}
+button.main{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+select,input,textarea{min-height:44px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+label{display:block;font-weight:600;font-size:14px;margin-bottom:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.panel{background:var(--card);border-radius:14px;padding:16px}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:stretch;margin-top:12px}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ink);width:0;transition:width .3s}
+.verdict{border-radius:14px;padding:20px;color:#101418;display:flex;flex-direction:column;gap:6px;justify-content:center}
+.verdict.green{background:var(--g);color:#fff}.verdict.yellow{background:var(--y)}.verdict.red{background:var(--r);color:#fff}.verdict.none{background:var(--card);color:var(--ink)}
+.score{font-size:clamp(56px,11vw,96px);font-weight:800;line-height:1}
+.vlabel{font-size:22px;font-weight:800}
+.find{display:grid;grid-template-columns:14px minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.dot{width:14px;height:14px;border-radius:50%;margin-top:5px}
+.dot.red{background:var(--r)}.dot.yellow{background:var(--y);box-shadow:inset 0 0 0 1.5px #b8941a}.dot.info{background:var(--line)}.dot.green{background:var(--g)}
+.find b{display:block}
+table{width:100%;border-collapse:collapse}
+td,th{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+.tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:700}
+.tag.ok{background:color-mix(in srgb,var(--g) 18%,transparent);color:var(--g)}.tag.no{background:color-mix(in srgb,var(--r) 18%,transparent);color:var(--r)}
+.hist{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.hist button{min-height:36px;padding:0 12px;font-size:14px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
+.modal.on{display:flex}
+.modal div{background:var(--bg);border-radius:14px;padding:22px;max-width:460px;width:100%}
+.err{color:var(--r);font-weight:600}
+.chk{display:flex;gap:8px;align-items:center;margin:0;font-weight:600}.chk input{width:22px;min-height:22px;height:22px}
+.banner{background:var(--y);color:#101418;border-radius:12px;padding:12px 16px;margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.banner button{border-color:#101418;color:#101418;background:transparent}
+.note{font-size:14px;color:var(--mute)}
+pre{overflow-x:auto;font-size:13px;background:var(--card);padding:10px;border-radius:10px;max-height:320px}
+code{overflow-wrap:anywhere}
+.hide{display:none!important}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+@media print{.noprint,#setup,#history{display:none!important}body{background:#fff;color:#101418}main{padding:0}.panel{background:#fff;border:1px solid #ccc}details{display:none}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<main>
+  <h1>Prevzemni pregled vozila</h1>
+  <p class="mute">Priklopi OBD adapter, prižgi kontakt in zaženi pregled. Aplikacija samo bere podatke in v avtu ničesar ne spreminja.</p>
+
+  <div id="backup" class="banner noprint hide"><span id="backupTxt"></span><span class="row"><button id="backupGo">Izvozi zdaj</button></span></div>
+  <section class="hero" id="setup">
+    <div class="panel">
+      <div class="grid">
+        <div>
+          <label for="src">Vir podatkov</label>
+          <select id="src"></select>
+        </div>
+        <div>
+          <label for="dur">Meritev v prostem teku</label>
+          <select id="dur">
+            <option value="30">30 sekund</option>
+            <option value="60" selected>1 minuta</option>
+            <option value="120">2 minuti</option>
+          </select>
+        </div>
+        <div>
+          <label for="odo">Kilometri na števcu</label>
+          <input id="odo" inputmode="numeric" placeholder="npr. 154300">
+        </div>
+        <div>
+          <label for="note">Opomba (izbirno)</label>
+          <input id="note" placeholder="npr. odkup od stranke, registrska">
+        </div>
+      </div>
+      <div class="row" style="margin-top:14px;gap:18px">
+        <label class="chk"><input type="checkbox" id="optDeep" checked> Vsi krmilniki in zgodovina napak</label>
+        <label class="chk"><input type="checkbox" id="optChecks" checked> Testi na mestu (zagon, porabniki, 2500 obratov)</label>
+        <label class="chk"><input type="checkbox" id="optBrand" checked> Globlji podatki znamke</label>
+      </div>
+      <div class="row" style="margin-top:16px">
+        <button class="main" id="go">Zaženi pregled</button>
+        <button id="stop" class="hide">Prekini</button>
+        <span id="btwarn" class="note"></span>
+      </div>
+      <div style="margin-top:16px">
+        <div class="bar"><i id="prog"></i></div>
+        <p id="stepTxt" class="mute" style="margin-top:8px">Pripravljeno.</p>
+        <p id="err" class="err"></p>
+      </div>
+    </div>
+    <div class="verdict none" id="heroVerdict">
+      <div class="vlabel">Še ni pregleda</div>
+      <p>Rezultat bo tukaj: zelena pomeni brez opaženih težav, rumena preveri pred odkupom, rdeča resne težave ali skrite napake.</p>
+      <p class="note" style="color:inherit">Za preizkus brez avta izberi enega od simulatorjev.</p>
+    </div>
+  </section>
+
+  <section id="report" class="hide"></section>
+
+  <section id="history">
+    <h2>Pregledani avti</h2>
+    <div class="row noprint" style="margin-bottom:8px">
+      <input id="q" placeholder="Išči po VIN ali opombi" style="max-width:360px">
+      <button id="exp">Izvozi vse (JSON)</button>
+      <label for="imp" style="margin:0"><span class="note">Uvozi:</span></label>
+      <input id="imp" type="file" accept=".json,application/json" style="max-width:240px">
+    </div>
+    <div id="histList"></div>
+    <p id="storeNote" class="note"></p>
+  </section>
+  <footer class="note" style="margin:32px 0 8px">Podatki znamk (VW, Audi, Škoda, BMW) delno iz projekta <a href="https://github.com/OBDb">OBDb</a>, licenca CC BY-SA 4.0. Aplikacija samo bere podatke in v avtu ničesar ne spreminja.</footer>
+</main>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTxt">
+  <div>
+    <p id="modalTxt" style="font-size:18px;font-weight:700"></p>
+    <div class="row" style="margin-top:14px"><button class="main" id="modalOk">Naprej</button></div>
+  </div>
+</div>
+
+<script>/*CORE*/</script>
+<script>/*SIM*/</script>
+<script>/*BLE*/</script>
+<script>/*DIAG*/</script>
+<script>/*CHECKS*/</script>
+<script>/*BRANDS*/</script>
+<script>/*APP*/</script>
+</body>
+</html>

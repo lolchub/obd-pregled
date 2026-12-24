@@ -1,0 +1,3284 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prevzemni pregled vozila</title>
+<meta name="claude:search" content="Aplikacija za prevzemni pregled rabljenih vozil prek Bluetooth OBD-II adapterja. Prebere VIN, kode napak, monitorje pripravljenosti in kilometre od brisanja napak, izmeri akumulator in prosti tek ter izda oceno zelena, rumena ali rdeča s poročilom. Vključuje simulator avta za preizkus brez adapterja. Podobno diagnostičnemu čitalcu kod napak.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mute:light-dark(#56606b,#9aa5b1);--line:light-dark(#e3e7ec,#2a3139);--card:light-dark(#f5f7f9,#171d23);--y:#ffd84a;--g:#1f9d55;--r:#d64545;--slate:light-dark(#3b4754,#c3ccd5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.05;margin:8px 0 4px;font-weight:800}
+h2{font-size:20px;margin:28px 0 10px}
+p{margin:6px 0}
+.mute{color:var(--mute)}
+button,select,input,textarea{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 18px;border-radius:10px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);font-weight:700;cursor:pointer}
+button.main{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+select,input,textarea{min-height:44px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+label{display:block;font-weight:600;font-size:14px;margin-bottom:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.panel{background:var(--card);border-radius:14px;padding:16px}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:stretch;margin-top:12px}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ink);width:0;transition:width .3s}
+.verdict{border-radius:14px;padding:20px;color:#101418;display:flex;flex-direction:column;gap:6px;justify-content:center}
+.verdict.green{background:var(--g);color:#fff}.verdict.yellow{background:var(--y)}.verdict.red{background:var(--r);color:#fff}.verdict.none{background:var(--card);color:var(--ink)}
+.score{font-size:clamp(56px,11vw,96px);font-weight:800;line-height:1}
+.vlabel{font-size:22px;font-weight:800}
+.find{display:grid;grid-template-columns:14px minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.dot{width:14px;height:14px;border-radius:50%;margin-top:5px}
+.dot.red{background:var(--r)}.dot.yellow{background:var(--y);box-shadow:inset 0 0 0 1.5px #b8941a}.dot.info{background:var(--line)}.dot.green{background:var(--g)}
+.find b{display:block}
+table{width:100%;border-collapse:collapse}
+td,th{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+.tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:700}
+.tag.ok{background:color-mix(in srgb,var(--g) 18%,transparent);color:var(--g)}.tag.no{background:color-mix(in srgb,var(--r) 18%,transparent);color:var(--r)}
+.hist{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.hist button{min-height:36px;padding:0 12px;font-size:14px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
+.modal.on{display:flex}
+.modal div{background:var(--bg);border-radius:14px;padding:22px;max-width:460px;width:100%}
+.err{color:var(--r);font-weight:600}
+.chk{display:flex;gap:8px;align-items:center;margin:0;font-weight:600}.chk input{width:22px;min-height:22px;height:22px}
+.banner{background:var(--y);color:#101418;border-radius:12px;padding:12px 16px;margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.banner button{border-color:#101418;color:#101418;background:transparent}
+.note{font-size:14px;color:var(--mute)}
+pre{overflow-x:auto;font-size:13px;background:var(--card);padding:10px;border-radius:10px;max-height:320px}
+code{overflow-wrap:anywhere}
+.hide{display:none!important}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+@media print{.noprint,#setup,#history{display:none!important}body{background:#fff;color:#101418}main{padding:0}.panel{background:#fff;border:1px solid #ccc}details{display:none}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<main>
+  <h1>Prevzemni pregled vozila</h1>
+  <p class="mute">Priklopi OBD adapter, prižgi kontakt in zaženi pregled. Aplikacija samo bere podatke in v avtu ničesar ne spreminja.</p>
+
+  <div id="backup" class="banner noprint hide"><span id="backupTxt"></span><span class="row"><button id="backupGo">Izvozi zdaj</button></span></div>
+  <section class="hero" id="setup">
+    <div class="panel">
+      <div class="grid">
+        <div>
+          <label for="src">Vir podatkov</label>
+          <select id="src"></select>
+        </div>
+        <div>
+          <label for="dur">Meritev v prostem teku</label>
+          <select id="dur">
+            <option value="30">30 sekund</option>
+            <option value="60" selected>1 minuta</option>
+            <option value="120">2 minuti</option>
+          </select>
+        </div>
+        <div>
+          <label for="odo">Kilometri na števcu</label>
+          <input id="odo" inputmode="numeric" placeholder="npr. 154300">
+        </div>
+        <div>
+          <label for="note">Opomba (izbirno)</label>
+          <input id="note" placeholder="npr. odkup od stranke, registrska">
+        </div>
+      </div>
+      <div class="row" style="margin-top:14px;gap:18px">
+        <label class="chk"><input type="checkbox" id="optDeep" checked> Vsi krmilniki in zgodovina napak</label>
+        <label class="chk"><input type="checkbox" id="optChecks" checked> Testi na mestu (zagon, porabniki, 2500 obratov)</label>
+        <label class="chk"><input type="checkbox" id="optBrand" checked> Globlji podatki znamke</label>
+      </div>
+      <div class="row" style="margin-top:16px">
+        <button class="main" id="go">Zaženi pregled</button>
+        <button id="stop" class="hide">Prekini</button>
+        <span id="btwarn" class="note"></span>
+      </div>
+      <div style="margin-top:16px">
+        <div class="bar"><i id="prog"></i></div>
+        <p id="stepTxt" class="mute" style="margin-top:8px">Pripravljeno.</p>
+        <p id="err" class="err"></p>
+      </div>
+    </div>
+    <div class="verdict none" id="heroVerdict">
+      <div class="vlabel">Še ni pregleda</div>
+      <p>Rezultat bo tukaj: zelena pomeni brez opaženih težav, rumena preveri pred odkupom, rdeča resne težave ali skrite napake.</p>
+      <p class="note" style="color:inherit">Za preizkus brez avta izberi enega od simulatorjev.</p>
+    </div>
+  </section>
+
+  <section id="report" class="hide"></section>
+
+  <section id="history">
+    <h2>Pregledani avti</h2>
+    <div class="row noprint" style="margin-bottom:8px">
+      <input id="q" placeholder="Išči po VIN ali opombi" style="max-width:360px">
+      <button id="exp">Izvozi vse (JSON)</button>
+      <label for="imp" style="margin:0"><span class="note">Uvozi:</span></label>
+      <input id="imp" type="file" accept=".json,application/json" style="max-width:240px">
+    </div>
+    <div id="histList"></div>
+    <p id="storeNote" class="note"></p>
+  </section>
+  <footer class="note" style="margin:32px 0 8px">Podatki znamk (VW, Audi, Škoda, BMW) delno iz projekta <a href="https://github.com/OBDb">OBDb</a>, licenca CC BY-SA 4.0. Aplikacija samo bere podatke in v avtu ničesar ne spreminja.</footer>
+</main>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTxt">
+  <div>
+    <p id="modalTxt" style="font-size:18px;font-weight:700"></p>
+    <div class="row" style="margin-top:14px"><button class="main" id="modalOk">Naprej</button></div>
+  </div>
+</div>
+
+<script>// Jedro: branje odgovorov ELM327 / OBD-II, ocena vozila in potek pregleda.
+// Deluje v brskalniku (window.OBD) in v Node (module.exports) za teste.
+(function (root) {
+  'use strict';
+
+  // ---------- Branje odgovorov ----------
+
+  // Razdeli surov odgovor na vrstice heks znakov brez presledkov; zavrže sporočila adapterja.
+  function lines(raw) {
+    if (raw == null) return [];
+    return String(raw)
+      .split(/[\r\n]+/)
+      .map(l => l.replace(/>/g, '').trim())
+      .filter(l => l && !/SEARCHING|NO DATA|UNABLE|ERROR|STOPPED|BUS INIT|CAN ERROR|\?|ELM|OK$/i.test(l))
+      .map(l => l.replace(/\s+/g, '').toUpperCase())
+      .filter(l => /^[0-9A-F:]+$/.test(l));
+  }
+
+  function bytesOf(hex) {
+    const out = [];
+    for (let i = 0; i + 1 < hex.length; i += 2) out.push(parseInt(hex.substr(i, 2), 16));
+    return out;
+  }
+
+  // Združi vrstice v en niz bajtov (podpira CAN okvirje "0:", "1:" in glavo dolžine).
+  function payload(raw) {
+    const ls = lines(raw);
+    const framed = ls.some(l => /^[0-9A-F]:/.test(l));
+    if (!framed) return ls.map(bytesOf);
+    const data = ls.filter(l => /^[0-9A-F]:/.test(l)).map(l => l.split(':')[1]).join('');
+    return [bytesOf(data)];
+  }
+
+  // Poišče bajte A,B,C,D za odgovor modu 01 na dani PID.
+  function pidBytes(raw, p) {
+    for (const b of payload(raw)) {
+      for (let i = 0; i + 1 < b.length; i++) {
+        if (b[i] === 0x41 && b[i + 1] === p) return b.slice(i + 2);
+      }
+    }
+    return null;
+  }
+
+  const r1 = x => Math.round(x * 10) / 10;
+  const sl = x => String(x).replace('.', ','); // slovenski zapis decimalk
+  const trim = A => r1((A - 128) * 100 / 128);
+
+  const FORMULAS = {
+    0x04: b => r1(b[0] * 100 / 255),          // obremenitev motorja %
+    0x05: b => b[0] - 40,                     // hladilna tekočina °C
+    0x06: b => trim(b[0]), 0x07: b => trim(b[0]),
+    0x08: b => trim(b[0]), 0x09: b => trim(b[0]),
+    0x0C: b => (b[0] * 256 + b[1]) / 4,       // obrati
+    0x0D: b => b[0],                          // hitrost km/h
+    0x0F: b => b[0] - 40,                     // vsesani zrak °C
+    0x21: b => b[0] * 256 + b[1],             // km s prižgano lučko
+    0x30: b => b[0],                          // ogrevanja od brisanja
+    0x31: b => b[0] * 256 + b[1],             // km od brisanja
+    0x42: b => r1((b[0] * 256 + b[1]) / 1000),// napetost modula V
+    0x46: b => b[0] - 40,                     // zunanja temperatura °C
+    0x4D: b => b[0] * 256 + b[1],             // min s prižgano lučko
+    0x4E: b => b[0] * 256 + b[1],             // min od brisanja
+    0x5C: b => b[0] - 40,                     // olje °C
+    0xA6: b => r1(((b[0] << 24 >>> 0) + (b[1] << 16) + (b[2] << 8) + b[3]) / 10), // števec km
+  };
+
+  function pid(raw, p) {
+    const b = pidBytes(raw, p);
+    if (!b || !FORMULAS[p]) return null;
+    const need = { 0x0C: 2, 0x21: 2, 0x31: 2, 0x42: 2, 0x4D: 2, 0x4E: 2, 0xA6: 4 }[p] || 1;
+    if (b.length < need) return null;
+    return FORMULAS[p](b);
+  }
+
+  // Napetost z ukazom ATRV, npr. "12.4V".
+  function voltage(raw) {
+    const m = String(raw || '').match(/(\d{1,2}\.\d)\s*V/i);
+    return m ? parseFloat(m[1]) : null;
+  }
+
+  // Bitna maska podprtih PID-ov (0100, 0120, 0140 ...).
+  function supported(raws, base) {
+    const set = new Set();
+    for (const raw of [].concat(raws)) {
+      const b = pidBytes(raw, base);
+      if (!b || b.length < 4) continue;
+      for (let i = 0; i < 32; i++) {
+        if (b[i >> 3] & (0x80 >> (i & 7))) set.add(base + i + 1);
+      }
+    }
+    return set;
+  }
+
+  // ---------- Kode napak ----------
+
+  function dtcCode(a, b) {
+    const letter = 'PCBU'[a >> 6];
+    const hex = n => n.toString(16).toUpperCase();
+    return letter + ((a >> 4) & 3) + hex(a & 15) + hex(b >> 4) + hex(b & 15);
+  }
+
+  // mode: '43' shranjene, '47' čakajoče, '4A' trajne. CAN: prvi bajt je število kod.
+  function dtcs(raw, mode, isCan) {
+    const m = parseInt(mode, 16);
+    const codes = [];
+    for (const b of payload(raw)) {
+      let i = b.indexOf(m);
+      if (i < 0) continue;
+      i++;
+      if (isCan) i++; // preskoči število kod
+      for (; i + 1 < b.length; i += 2) {
+        if (b[i] === 0 && b[i + 1] === 0) continue;
+        codes.push(dtcCode(b[i], b[i + 1]));
+      }
+    }
+    return [...new Set(codes)];
+  }
+
+  // ---------- Monitorji pripravljenosti ----------
+
+  const SPARK = ['catalyst', 'heatedCatalyst', 'evap', 'secondaryAir', null, 'o2Sensor', 'o2Heater', 'egr'];
+  const DIESEL = ['nmhcCatalyst', 'noxScr', null, 'boost', null, 'exhaustSensor', 'dpf', 'egr'];
+  const BASIC = ['misfire', 'fuelSystem', 'components'];
+  const MON_NAMES = {
+    misfire: 'Izpadi vžiga', fuelSystem: 'Sistem goriva', components: 'Komponente',
+    catalyst: 'Katalizator', heatedCatalyst: 'Grejan katalizator', evap: 'Hlapi goriva (EVAP)',
+    secondaryAir: 'Sekundarni zrak', o2Sensor: 'Lambda sonde', o2Heater: 'Grelec lambda sonde',
+    egr: 'EGR ventil', nmhcCatalyst: 'Katalizator NMHC', noxScr: 'NOx / AdBlue (SCR)',
+    boost: 'Tlak polnjenja (turbo)', exhaustSensor: 'Senzor izpušnih plinov', dpf: 'Filter delcev (DPF)',
+  };
+
+  function readiness(raw) {
+    const b = pidBytes(raw, 0x01);
+    if (!b || b.length < 4) return null;
+    const [A, B, Cb, D] = b;
+    const diesel = !!(B & 0x08);
+    const monitors = [];
+    BASIC.forEach((id, i) => monitors.push({
+      id, name: MON_NAMES[id], supported: !!(B & (1 << i)), complete: !(B & (1 << (i + 4))),
+    }));
+    (diesel ? DIESEL : SPARK).forEach((id, i) => {
+      if (!id) return;
+      monitors.push({ id, name: MON_NAMES[id], supported: !!(Cb & (1 << i)), complete: !(D & (1 << i)) });
+    });
+    const sup = monitors.filter(m => m.supported);
+    return {
+      mil: !!(A & 0x80), dtcCount: A & 0x7F, diesel, monitors: sup,
+      incomplete: sup.filter(m => !m.complete).length,
+    };
+  }
+
+  // ---------- VIN ----------
+
+  function vin(raw) {
+    const ls = lines(raw);
+    if (!ls.length) return null;
+    let bytes = [];
+    const framed = ls.some(l => /^[0-9A-F]:/.test(l));
+    if (!framed && ls.length > 1 && ls.every(l => l.startsWith('4902'))) {
+      ls.forEach(l => { bytes = bytes.concat(bytesOf(l).slice(3)); });
+    } else {
+      const b = payload(raw)[0] || [];
+      const i = b.findIndex((x, k) => x === 0x49 && b[k + 1] === 0x02);
+      if (i < 0) return null;
+      bytes = b.slice(i + 3);
+    }
+    const s = bytes.filter(x => x >= 0x30 && x <= 0x5A).map(x => String.fromCharCode(x)).join('');
+    return s.length >= 17 ? s.slice(-17) : null;
+  }
+
+  const WMI = {
+    WVW: 'Volkswagen', WV1: 'Volkswagen', WV2: 'Volkswagen', WAU: 'Audi', WUA: 'Audi', TRU: 'Audi',
+    TMB: 'Škoda', VSS: 'Seat', WBA: 'BMW', WBS: 'BMW', WBY: 'BMW', WMW: 'Mini',
+    WDD: 'Mercedes-Benz', WDB: 'Mercedes-Benz', W1K: 'Mercedes-Benz', W1N: 'Mercedes-Benz', WDC: 'Mercedes-Benz',
+    VF1: 'Renault', UU1: 'Dacia', VF3: 'Peugeot', VR3: 'Peugeot', VF7: 'Citroën', VR7: 'Citroën',
+    ZFA: 'Fiat', ZAR: 'Alfa Romeo', W0L: 'Opel', W0V: 'Opel', WF0: 'Ford', WP0: 'Porsche', WP1: 'Porsche',
+    JTD: 'Toyota', JTE: 'Toyota', SB1: 'Toyota', VNK: 'Toyota', NMT: 'Toyota', JN1: 'Nissan', SJN: 'Nissan',
+    VSK: 'Nissan', KNA: 'Kia', KNE: 'Kia', U5Y: 'Kia', KMH: 'Hyundai', TMA: 'Hyundai', NLH: 'Hyundai',
+    YV1: 'Volvo', SAL: 'Land Rover', SAJ: 'Jaguar', JMZ: 'Mazda', JM1: 'Mazda', JHM: 'Honda', SHH: 'Honda',
+    TSM: 'Suzuki', JS2: 'Suzuki', JMB: 'Mitsubishi', JF1: 'Subaru', VWV: 'Volkswagen', LRW: 'Tesla', '5YJ': 'Tesla',
+    XW8: 'Volkswagen', YS3: 'Saab', VSE: 'Suzuki',
+  };
+  const YEAR_CODES = 'ABCDEFGHJKLMNPRSTVWXY123456789';
+
+  function vinInfo(v, currentYear) {
+    const now = currentYear || new Date().getFullYear();
+    const ok = typeof v === 'string' && /^[A-HJ-NPR-Z0-9]{17}$/.test(v);
+    if (!ok) return { valid: false };
+    const idx = YEAR_CODES.indexOf(v[9]);
+    let year = null;
+    if (idx >= 0) {
+      year = 1980 + idx;
+      while (year + 30 <= now + 1) year += 30;
+    }
+    return { valid: true, make: WMI[v.slice(0, 3)] || WMI[v.slice(0, 2)] || 'Neznana znamka', year };
+  }
+
+  // ---------- Opisi kod ----------
+
+  const DTC_TEXT = {
+    P0100: 'Merilnik zračnega pretoka (MAF) – napaka v tokokrogu', P0101: 'Merilnik zračnega pretoka (MAF) – izven območja',
+    P0102: 'MAF – prenizek signal', P0106: 'Senzor tlaka v sesalnem kolektorju (MAP)', P0110: 'Senzor temperature vsesanega zraka',
+    P0115: 'Senzor temperature hladilne tekočine', P0116: 'Senzor temperature hladilne tekočine – izven območja',
+    P0128: 'Motor se ne segreje dovolj (termostat)', P0130: 'Lambda sonda 1 – tokokrog', P0133: 'Lambda sonda 1 – počasen odziv',
+    P0171: 'Mešanica prerevna (puščanje zraka, MAF, črpalka goriva)', P0172: 'Mešanica prebogata (injektorji, MAF)',
+    P0174: 'Mešanica prerevna, vrsta 2', P0175: 'Mešanica prebogata, vrsta 2', P0201: 'Injektor valja 1 – tokokrog',
+    P0234: 'Prevelik tlak turbo polnilnika', P0299: 'Premajhen tlak turbo polnilnika',
+    P0300: 'Naključni izpadi vžiga v več valjih', P0301: 'Izpad vžiga – valj 1', P0302: 'Izpad vžiga – valj 2',
+    P0303: 'Izpad vžiga – valj 3', P0304: 'Izpad vžiga – valj 4', P0305: 'Izpad vžiga – valj 5', P0306: 'Izpad vžiga – valj 6',
+    P0325: 'Senzor detonacij', P0335: 'Senzor položaja ročične gredi', P0340: 'Senzor položaja odmične gredi',
+    P0380: 'Žarilne svečke – tokokrog', P0400: 'Recirkulacija izpušnih plinov (EGR)', P0401: 'EGR – premajhen pretok',
+    P0402: 'EGR – prevelik pretok', P0403: 'EGR – krmiljenje ventila', P0420: 'Izkoristek katalizatorja pod mejo',
+    P0430: 'Izkoristek katalizatorja pod mejo, vrsta 2', P0440: 'Sistem hlapov goriva (EVAP)', P0442: 'EVAP – majhno puščanje',
+    P0455: 'EVAP – veliko puščanje', P0456: 'EVAP – zelo majhno puščanje', P0470: 'Senzor tlaka izpušnih plinov',
+    P0500: 'Senzor hitrosti vozila', P0505: 'Krmiljenje prostega teka', P0562: 'Prenizka napetost sistema',
+    P0563: 'Previsoka napetost sistema', P0571: 'Stikalo zavorne luči', P0600: 'Komunikacija krmilne enote',
+    P0700: 'Napaka menjalnika (podrobnosti v krmilniku menjalnika)', P0715: 'Senzor hitrosti vhodne gredi menjalnika',
+    P0730: 'Napačno prestavno razmerje (menjalnik)', P0741: 'Pretvornik navora – zaklep',
+    P2002: 'Filter delcev (DPF) – izkoristek pod mejo', P2463: 'Filter delcev (DPF) – preveč saj',
+    P242F: 'Filter delcev (DPF) – zamašen s pepelom', P2BAD: 'NOx previsok (AdBlue/SCR)', P20EE: 'Katalizator SCR – izkoristek pod mejo',
+    U0100: 'Ni komunikacije s krmilnikom motorja', U0101: 'Ni komunikacije s krmilnikom menjalnika',
+    U0121: 'Ni komunikacije z ABS', U0155: 'Ni komunikacije s armaturno ploščo',
+  };
+  const GROUP_TEXT = {
+    P00: 'Dovod zraka in goriva', P01: 'Dovod zraka in goriva', P02: 'Gorivo in injektorji', P03: 'Vžig in izpadi vžiga',
+    P04: 'Nadzor izpušnih plinov', P05: 'Hitrost, prosti tek', P06: 'Krmilna enota in izhodi',
+    P07: 'Menjalnik', P08: 'Menjalnik', P09: 'Menjalnik', P0A: 'Hibridni pogon', P2: 'Motor / izpuh (splošno)',
+    P1: 'Proizvajalčeva koda motorja', C: 'Podvozje (ABS, ESP, vzmetenje)', B: 'Karoserija (airbag, klima, udobje)',
+    U: 'Komunikacija med krmilniki',
+  };
+  function dtcText(code) {
+    if (DTC_TEXT[code]) return DTC_TEXT[code];
+    return GROUP_TEXT[code.slice(0, 3)] || GROUP_TEXT[code.slice(0, 2)] || GROUP_TEXT[code[0]] || 'Neznana koda';
+  }
+
+  // ---------- Ocena ----------
+
+  const WEIGHT = { red: 25, yellow: 8, info: 0, green: 0 };
+
+  function evaluate(d) {
+    const f = [];
+    const add = (level, title, detail) => f.push({ level, title, detail });
+    const rd = d.readiness;
+
+    if (rd && rd.mil) add('red', 'Lučka za motor (MIL) je prižgana', 'Krmilnik motorja javlja aktivno napako.');
+    (d.stored || []).forEach(c => add('red', 'Shranjena napaka ' + c, dtcText(c)));
+    (d.permanent || []).forEach(c => add('red', 'Trajna napaka ' + c,
+      dtcText(c) + '. Trajne kode se ne dajo pobrisati s čitalcem: napaka obstaja, tudi če je bila koda pobrisana.'));
+    (d.pending || []).forEach(c => add('yellow', 'Čakajoča napaka ' + c,
+      dtcText(c) + '. Krmilnik je napako zaznal enkrat; če se ponovi, se prižge lučka.'));
+
+    const km = d.kmSinceClear;
+    if (km == null) add('info', 'Ni podatka o km od brisanja napak', 'Avto ne podpira PID 0x31.');
+    else if (km < 100) add('red', 'Napake pobrisane pred ' + km + ' km', 'Nekdo je pred kratkim brisal kode ali odklopil akumulator. Zahtevaj pojasnilo in naredi daljšo testno vožnjo.');
+    else if (km < 500) add('yellow', 'Napake pobrisane pred ' + km + ' km', 'Relativno nedavno brisanje kod ali odklop akumulatorja.');
+
+    if (d.warmupsSinceClear != null && d.warmupsSinceClear < 10 && (km == null || km >= 100)) {
+      add('yellow', 'Samo ' + d.warmupsSinceClear + ' ogrevanj od brisanja napak', 'Kode so bile pobrisane pred kratkim.');
+    }
+
+    if (rd) {
+      const inc = rd.monitors.filter(m => !m.complete);
+      if (inc.length >= 2) add('yellow', inc.length + ' monitorjev ni končanih', 'Nekončani: ' + inc.map(m => m.name).join(', ') + '. Tipično po brisanju kod.' + (rd.diesel ? ' Pri dizlih je kak monitor (npr. NMHC) lahko nekončan tudi običajno.' : ''));
+      else if (inc.length === 1) add('info', 'Monitor ni končan: ' + inc[0].name, 'En nekončan monitor je pogosto normalen.');
+    } else add('info', 'Ni podatka o monitorjih pripravljenosti', '');
+
+    const vo = d.voltageOff;
+    if (vo != null) {
+      if (vo < 11.8) add('red', 'Akumulator prazen ali iztrošen (' + sl(vo) + ' V)', 'Napetost z ugasnjenim motorjem bi morala biti vsaj 12,4 V.');
+      else if (vo < 12.2) add('yellow', 'Šibek akumulator (' + sl(vo) + ' V)', 'Napetost z ugasnjenim motorjem bi morala biti vsaj 12,4 V.');
+    }
+    const vr = d.voltageRun;
+    if (vr != null) {
+      if (vr > 15) add('red', 'Previsoka napetost polnjenja (' + sl(vr) + ' V)', 'Regulator alternatorja je verjetno okvarjen.');
+      else if (vr < 13.2) add('yellow', 'Prenizka napetost polnjenja (' + sl(vr) + ' V)', 'Alternator morda ne polni dovolj (normalno 13,5–14,8 V).');
+    }
+
+    if (d.odometer != null && d.odoManual != null && Math.abs(d.odometer - d.odoManual) > 1000) {
+      add('red', 'Kilometri se ne ujemajo', 'Krmilnik motorja hrani ' + sl(d.odometer) + ' km, na števcu je vpisano ' + sl(d.odoManual) + ' km. Možno previjanje kilometrov.');
+    }
+
+    const idle = d.idle || {};
+    if (idle.ltft != null) {
+      const a = Math.abs(idle.ltft);
+      const dir = idle.ltft > 0 ? 'motor dodaja gorivo (prerevna mešanica: puščanje zraka, MAF)' : 'motor odvzema gorivo (prebogata mešanica: injektorji, MAF)';
+      if (a > 20) add('red', 'Dolgoročni popravek goriva ' + sl(idle.ltft) + ' %', 'Zelo velik popravek: ' + dir + '.');
+      else if (a > 10) add('yellow', 'Dolgoročni popravek goriva ' + sl(idle.ltft) + ' %', 'Povečan popravek: ' + dir + '.');
+      else if (idle.stft != null && Math.abs(idle.ltft + idle.stft) > 15) add('yellow', 'Skupni popravek goriva ' + sl(r1(idle.ltft + idle.stft)) + ' %', 'Kratkoročni in dolgoročni popravek skupaj sta velika.');
+    }
+    if (idle.coolantMax != null) {
+      if (idle.coolantMax > 108) add('red', 'Pregrevanje motorja (' + idle.coolantMax + ' °C)', 'Preveri hladilni sistem, ventilator in tesnilo glave.');
+      else if (idle.coolantMax < 70) add('info', 'Motor še ni ogret (' + idle.coolantMax + ' °C)', 'Popravki goriva so na hladnem motorju manj zanesljivi. Za najboljši rezultat ponovi pregled na ogretem motorju.');
+    }
+
+    const limited = !rd && d.kmSinceClear == null;
+    return Object.assign(summarize(f), { limited });
+  }
+
+
+  // ---------- Združevanje in primerjave z zgodovino ----------
+
+  const ORDER = { red: 0, yellow: 1, info: 2, green: 3 };
+  function summarize(findings) {
+    const f = findings.slice().sort((a, b) => ORDER[a.level] - ORDER[b.level]);
+    const score = Math.max(0, 100 - f.reduce((s, x) => s + (WEIGHT[x.level] || 0), 0));
+    const overall = f.some(x => x.level === 'red') ? 'red' : f.some(x => x.level === 'yellow') ? 'yellow' : 'green';
+    return { overall, score, findings: f };
+  }
+
+  // Doda najdbe razširitev; kode motorja, ki jih osnovni pregled že pozna, se ne štejejo dvakrat.
+  function combine(base, extra, data) {
+    const known = new Set([...(data.stored || []), ...(data.pending || []), ...(data.permanent || [])]);
+    const add = (extra || []).filter(x => !(x.code && (x.module === 'Motor' || !x.module) && known.has(x.code) && x.level !== 'info'));
+    return Object.assign({}, base, summarize(base.findings.concat(add)));
+  }
+
+  function modelKey(r) {
+    if (!r || !r.vin || !r.vinInfo || !r.vinInfo.valid) return null;
+    return r.vinInfo.make + '|' + r.vinInfo.year + '|' + r.vin.slice(3, 8);
+  }
+
+  const METRICS = [
+    { name: 'Dolgoročni popravek goriva', get: r => r.data && r.data.idle && r.data.idle.ltft, worse: (a, b) => Math.abs(a) > Math.abs(b) },
+    { name: 'Napetost akumulatorja', get: r => r.data && r.data.voltageOff, worse: (a, b) => a < b },
+    { name: 'Napetost ob zagonu', get: r => r.extra && r.extra.crank && r.extra.crank.minV, worse: (a, b) => a < b },
+  ];
+
+  function compareWithSameModel(r, history) {
+    const key = modelKey(r);
+    if (!key) return [];
+    const others = (history || []).filter(h => h.id !== r.id && h.vin !== r.vin && modelKey(h) === key);
+    const out = [];
+    for (const m of METRICS) {
+      const cur = m.get(r);
+      if (cur == null) continue;
+      const vals = others.map(m.get).filter(v => v != null);
+      if (vals.length < 3) continue;
+      const n = vals.filter(v => m.worse(cur, v)).length;
+      if (n / vals.length >= 0.8) {
+        out.push({ level: 'info', title: m.name + ' slabši kot pri ' + n + ' od ' + vals.length + ' istih modelov (' + Math.round(100 * n / vals.length) + ' %)',
+          detail: 'Primerjava z avti istega modela in letnika, ki si jih že pregledal. Ta avto: ' + sl(cur) + '.' });
+      }
+    }
+    return out;
+  }
+
+  function compareWithPrevious(r, prev) {
+    if (!prev) return [];
+    const d = r.data, p = prev.data, out = [];
+    const date = new Date(prev.at).toLocaleDateString('sl-SI');
+    if (d.kmSinceClear != null && p.kmSinceClear != null && d.kmSinceClear < p.kmSinceClear) {
+      out.push({ level: 'red', title: 'Napake pobrisane od zadnjega pregleda (' + date + ')', detail: 'Ob zadnjem pregledu je bilo od brisanja ' + sl(p.kmSinceClear) + ' km, zdaj ' + sl(d.kmSinceClear) + ' km. Nekdo je vmes brisal kode ali odklopil akumulator.' });
+    }
+    const before = new Set([...(p.stored || []), ...(p.pending || []), ...(p.permanent || [])]);
+    [...new Set([...(d.stored || []), ...(d.pending || []), ...(d.permanent || [])])].filter(c => !before.has(c))
+      .forEach(c => out.push({ level: 'yellow', title: 'Nova napaka od zadnjega pregleda: ' + c, detail: dtcText(c) + '. Ob pregledu ' + date + ' je še ni bilo.' }));
+    if (d.voltageOff != null && p.voltageOff != null && p.voltageOff - d.voltageOff >= 0.3) {
+      out.push({ level: 'yellow', title: 'Akumulator se prazni med stanjem (' + sl(p.voltageOff) + ' → ' + sl(d.voltageOff) + ' V)', detail: 'Od pregleda ' + date + ' je napetost padla. Možen porabnik, ki prazni akumulator, ali iztrošen akumulator. Pred prodajo ga napolni ali preveri.' });
+    }
+    out.push({ level: 'info', title: 'Prejšnji pregled: ' + date + ', ocena ' + prev.result.score + ' / 100', detail: 'Ta avto je bil že pregledan.' });
+    return out;
+  }
+
+  // ---------- Potek pregleda ----------
+  // transport.send(cmd) -> Promise<string>. opts: idleSeconds, sampleMs, onStep(text, pct), prompt(text), year
+
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  async function runInspection(t, opts = {}) {
+    const step = opts.onStep || (() => {});
+    const log = [];
+    const send = async cmd => {
+      let res;
+      try { res = await t.send(cmd); } catch (e) { res = 'ERROR ' + (e && e.message); }
+      log.push([cmd, String(res).replace(/[\r\n]+/g, ' | ').replace(/>/g, '').trim()]);
+      return res;
+    };
+
+    step('Inicializacija adapterja', 2);
+    await send('ATZ');
+    for (const c of ['ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATAT1', 'ATSP0']) await send(c);
+    const r0 = await send('0100');
+    const proto = String(await send('ATDPN')).replace(/[^0-9A-F]/gi, '').slice(-1);
+    const isCan = /[6-9AB]/i.test(proto);
+    const sAll = supported(r0, 0x00);
+    for (const base of [0x20, 0x40, 0x60, 0x80, 0xA0]) {
+      if (!sAll.has(base)) break; // naslednja maska obstaja samo, če je ta PID podprt
+      supported(await send('01' + base.toString(16).toUpperCase()), base).forEach(x => sAll.add(x));
+    }
+    const has = p => sAll.has(p);
+    const q = async p => (has(p) ? pid(await send('01' + p.toString(16).toUpperCase().padStart(2, '0')), p) : null);
+
+    step('Branje VIN', 10);
+    const v = vin(await send('0902'));
+
+    step('Branje kod napak', 20);
+    const rd = has(0x01) ? readiness(await send('0101')) : null;
+    const stored = dtcs(await send('03'), '43', isCan);
+    const pending = dtcs(await send('07'), '47', isCan);
+    const permanent = dtcs(await send('0A'), '4A', isCan);
+
+    step('Zgodovina brisanja napak', 35);
+    const kmSinceClear = await q(0x31);
+    const warmupsSinceClear = await q(0x30);
+    const minSinceClear = await q(0x4E);
+    const kmWithMil = await q(0x21);
+    const odometer = await q(0xA6);
+
+    step('Napetost akumulatorja', 45);
+    let rpm = await q(0x0C);
+    const v1 = voltage(await send('ATRV')) ?? (await q(0x42));
+    let voltageOff = null, voltageRun = null;
+    const coolantStart = await q(0x05);
+    if (rpm != null && rpm > 400) voltageRun = v1; else voltageOff = v1;
+
+    const extra = {}, extraFindings = [];
+    const vi = v ? vinInfo(v, opts.year) : { valid: false };
+    const ctx = {
+      send, isCan, protocol: proto, vin: v, make: vi.make || null, year: vi.year || null,
+      diesel: !!(rd && rd.diesel), odoManual: opts.odoManual ?? null,
+      prompt: opts.prompt || (async () => {}), onStep: t2 => step(t2), cancelled: opts.cancelled || (() => false),
+    };
+    const stage = async (name, fn) => {
+      if (!fn || ctx.cancelled()) return null;
+      try { const r = await fn(ctx); if (r) { extra[name] = r.data; extraFindings.push(...(r.findings || [])); } return r; }
+      catch (e) { extraFindings.push({ level: 'info', title: 'Del pregleda ni uspel', detail: name + ': ' + (e && e.message || e) }); return null; }
+    };
+    await stage('deep', opts.engineOffStage);
+
+    if (!(rpm > 400)) {
+      step('Zagon motorja', 50);
+      if (opts.startStage) await stage('crank', opts.startStage);
+      else if (opts.prompt) await opts.prompt('Prižgi motor in ga pusti v prostem teku. Nato pritisni Naprej.');
+      if (t.startEngine) t.startEngine();
+      await sleep(opts.sampleMs ?? 1000);
+    }
+
+    step('Meritve v prostem teku', 55);
+    const n = Math.max(1, opts.idleSeconds ?? 60);
+    const acc = { rpm: [], cool: [], ltft: [], stft: [], volt: [], load: [] };
+    for (let i = 0; i < n; i++) {
+      const r = await q(0x0C); if (r != null) acc.rpm.push(r);
+      const c = await q(0x05); if (c != null) acc.cool.push(c);
+      const l = await q(0x07); if (l != null) acc.ltft.push(l);
+      const s = await q(0x06); if (s != null) acc.stft.push(s);
+      const ld = await q(0x04); if (ld != null) acc.load.push(ld);
+      if (i % 5 === 0) { const vv = voltage(await send('ATRV')) ?? (await q(0x42)); if (vv != null) acc.volt.push(vv); }
+      step('Meritve v prostem teku (' + (i + 1) + '/' + n + ')', 55 + Math.round(40 * (i + 1) / n));
+      if (opts.sampleMs !== 0) await sleep(opts.sampleMs ?? 1000);
+      if (opts.cancelled && opts.cancelled()) break;
+    }
+    const avg = a => (a.length ? r1(a.reduce((x, y) => x + y, 0) / a.length) : null);
+    if (acc.volt.length && acc.rpm.length && avg(acc.rpm) > 400) voltageRun = avg(acc.volt);
+    const outsideTemp = await q(0x46);
+    const oilTemp = await q(0x5C);
+
+    const data = {
+      readiness: rd, stored, pending, permanent,
+      kmSinceClear, warmupsSinceClear, minSinceClear, kmWithMil, odometer,
+      voltageOff, voltageRun, outsideTemp, oilTemp, odoManual: opts.odoManual ?? null,
+      idle: {
+        rpmAvg: avg(acc.rpm), coolantMax: acc.cool.length ? Math.max(...acc.cool) : null,
+        coolantStart, warmStart: coolantStart != null && coolantStart >= 70,
+        ltft: avg(acc.ltft), stft: avg(acc.stft), load: avg(acc.load), samples: acc.rpm.length,
+      },
+    };
+    await stage('running', opts.runningStage);
+    step('Končano', 100);
+    const base = evaluate(data);
+    return {
+      vin: v, vinInfo: vi, protocol: proto, isCan, data, extra,
+      result: extraFindings.length ? combine(base, extraFindings, data) : base,
+      log, at: new Date().toISOString(),
+    };
+  }
+
+  const api = { combine, modelKey, compareWithSameModel, compareWithPrevious, summarize, lines, payload, pid, voltage, supported, dtcCode, dtcs, readiness, vin, vinInfo, dtcText, evaluate, runInspection, MON_NAMES };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.OBD = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>// Simulator adapterja ELM327: vrača odgovore kot pravi avto, za razvoj brez avta.
+(function (root) {
+  'use strict';
+
+  const hex = (n, w = 2) => n.toString(16).toUpperCase().padStart(w, '0');
+
+  function mask(pids, base) {
+    const b = [0, 0, 0, 0];
+    pids.forEach(p => {
+      const i = p - base - 1;
+      if (i >= 0 && i < 32) b[i >> 3] |= 0x80 >> (i & 7);
+    });
+    return b.map(x => hex(x)).join('');
+  }
+
+  const code = c => {
+    const l = 'PCBU'.indexOf(c[0]);
+    const a = (l << 6) | (parseInt(c[1], 16) << 4) | parseInt(c[2], 16);
+    return hex(a) + c.slice(3);
+  };
+
+  const STD = [0x01, 0x04, 0x05, 0x06, 0x07, 0x0C, 0x0D, 0x0F, 0x20, 0x21, 0x30, 0x31, 0x40, 0x42, 0x46, 0x4E];
+
+  const SCENARIOS = {
+    healthy: {
+      label: 'Zdrav avto (VW Golf 2017)',
+      vin: 'WVWZZZAUZHW123456', proto: '6', pids: STD,
+      mil: false, stored: [], pending: [], permanent: [], monSup: 0x65, monInc: 0x00, diesel: false,
+      km: 11850, warm: 255, minClr: 9000, vOff: 12.6, vRun: 14.2, ltft: 2.3, stft: 0.8, cool: [84, 91], outside: 6,
+    },
+    cleared: {
+      label: 'Pobrisane napake, dizel (Škoda Octavia 2020)',
+      vin: 'TMBJJ7NE8L0123456', proto: '6', pids: STD,
+      mil: false, stored: [], pending: ['P0420'], permanent: [], monSup: 0x65, monInc: 0x61, diesel: true,
+      km: 8, warm: 2, minClr: 14, vOff: 12.5, vRun: 14.0, ltft: 3.1, stft: -1.2, cool: [80, 89], outside: 4,
+    },
+    faulty: {
+      label: 'Okvara (Renault Clio 2015)',
+      vin: 'VF15RBF0AF2123456', proto: '6', pids: STD,
+      mil: true, stored: ['P0301', 'P0171'], pending: [], permanent: ['P0301'], monSup: 0x65, monInc: 0x00, diesel: false,
+      km: 2400, warm: 60, minClr: 3100, vOff: 11.9, vRun: 13.9, ltft: 18.0, stft: 4.0, cool: [86, 94], outside: 2,
+    },
+    minimal: {
+      label: 'Star avto z malo podatki (2004)',
+      vin: null, proto: '3', pids: [0x05, 0x0C],
+      mil: false, stored: [], pending: [], permanent: [], monSup: 0, monInc: 0, diesel: false,
+      km: null, warm: null, minClr: null, vOff: 12.5, vRun: 14.1, ltft: null, stft: null, cool: [82, 88], outside: null,
+    },
+  };
+
+  function create(name, opts = {}) {
+    const s = SCENARIOS[name] || SCENARIOS.healthy;
+    const can = /[6-9AB]/.test(s.proto);
+    let running = false, tick = 0;
+    const jitter = (x, d) => x + (Math.sin(tick * 1.7) * d);
+    const trimByte = v => hex(Math.max(0, Math.min(255, Math.round(v * 128 / 100 + 128))));
+
+    function dtcResp(mode, list) {
+      if (can) {
+        const body = mode + hex(list.length) + list.map(code).join('');
+        if (body.length <= 14) return body;
+        // več okvirjev (ISO-TP)
+        const bytes = body.match(/../g);
+        const out = [hex(bytes.length, 3)];
+        for (let i = 0, f = 0; i < bytes.length; f++) {
+          const n = f === 0 ? 6 : 7;
+          out.push(f.toString(16).toUpperCase() + ':' + bytes.slice(i, i + n).join('').padEnd(n * 2, '0'));
+          i += n;
+        }
+        return out.join('\r');
+      }
+      const all = list.map(code);
+      while (all.length % 3 || !all.length) all.push('0000');
+      const ls = [];
+      for (let i = 0; i < all.length; i += 3) ls.push(mode + all.slice(i, i + 3).join(''));
+      return ls.join('\r');
+    }
+
+    function pidResp(p) {
+      if (!s.pids.includes(p) && ![0x00].includes(p)) return 'NO DATA';
+      switch (p) {
+        case 0x00: case 0x20: case 0x40: case 0x60: case 0x80: case 0xA0: return '41' + hex(p) + mask(s.pids, p);
+        case 0x01: {
+          const A = (s.mil ? 0x80 : 0) | s.stored.length;
+          const B = 0x07 | (s.diesel ? 0x08 : 0);
+          return '4101' + hex(A) + hex(B) + hex(s.monSup) + hex(s.monInc);
+        }
+        case 0x04: return '4104' + hex(running ? Math.round(jitter(22, 2) * 255 / 100) : 0);
+        case 0x05: {
+          const c = running ? Math.min(s.cool[1], s.cool[0] + tick * 0.5) : s.cool[0];
+          return '4105' + hex(Math.round(c) + 40);
+        }
+        case 0x06: return '4106' + (s.stft == null ? '80' : trimByte(running ? jitter(s.stft, 1.5) : 0));
+        case 0x07: return '4107' + (s.ltft == null ? '80' : trimByte(s.ltft));
+        case 0x0C: { const r = running ? Math.round(jitter(790, 25) * 4) : 0; return '410C' + hex(r, 4); }
+        case 0x0D: return '410D00';
+        case 0x0F: return '410F' + hex(18 + 40);
+        case 0x21: return '4121' + hex(s.mil ? 35 : 0, 4);
+        case 0x30: return '4130' + hex(s.warm);
+        case 0x31: return '4131' + hex(s.km, 4);
+        case 0x42: return '4142' + hex(Math.round((running ? s.vRun : s.vOff) * 1000), 4);
+        case 0x46: return '4146' + hex(s.outside + 40);
+        case 0x4E: return '414E' + hex(s.minClr, 4);
+        default: return 'NO DATA';
+      }
+    }
+
+    function vinResp() {
+      if (!s.vin) return 'NO DATA';
+      const b = ['49', '02', '01', ...[...s.vin].map(ch => hex(ch.charCodeAt(0)))];
+      if (!can) {
+        const data = ['00', '00', '00', ...b.slice(3)];
+        const ls = [];
+        for (let i = 0; i < 5; i++) ls.push('4902' + hex(i + 1) + data.slice(i * 4, i * 4 + 4).join(''));
+        return ls.join('\r');
+      }
+      return ['014', '0:' + b.slice(0, 6).join(''), '1:' + b.slice(6, 13).join(''), '2:' + b.slice(13, 20).join('')].join('\r');
+    }
+
+    function answer(cmd) {
+      const c = cmd.replace(/\s+/g, '').toUpperCase();
+      if (c === 'ATZ') return 'ELM327 v1.5';
+      if (c === 'ATDPN') return 'A' + s.proto;
+      if (c === 'ATRV') return (running ? s.vRun : s.vOff).toFixed(1) + 'V';
+      if (c.startsWith('AT')) return 'OK';
+      if (c === '0902') return vinResp();
+      if (c === '03') return dtcResp('43', s.stored);
+      if (c === '07') return dtcResp('47', s.pending);
+      if (c === '0A') return dtcResp('4A', s.permanent);
+      if (/^01[0-9A-F]{2}$/.test(c)) { if (running) tick++; return pidResp(parseInt(c.slice(2), 16)); }
+      return '?';
+    }
+
+    return {
+      name: s.label,
+      startEngine() { running = true; },
+      async send(cmd) {
+        if (opts.delay) await new Promise(r => setTimeout(r, opts.delay));
+        return answer(cmd) + '\r\r>';
+      },
+      close() {},
+    };
+  }
+
+  const api = { create, SCENARIOS };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.OBDSim = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>// Povezava z Bluetooth (BLE) adapterjem ELM327 prek Web Bluetooth (Chrome na Androidu ali računalniku).
+(function (root) {
+  'use strict';
+
+  // Storitve, ki jih uporabljajo pogosti BLE adapterji (vLinker, Vgate, OBDLink CX, kloni).
+  const SERVICES = [0xfff0, 0xffe0, 0x18f0, 0xffb0, 0xae30, 0xbeef,
+    'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '0000fff0-0000-1000-8000-00805f9b34fb'];
+
+  function supportedHere() {
+    return typeof navigator !== 'undefined' && !!navigator.bluetooth;
+  }
+
+  async function connect(onDisconnect) {
+    if (!supportedHere()) throw new Error('Ta brskalnik ne podpira Bluetootha. Uporabi Chrome na Androidu ali računalniku.');
+    const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERVICES });
+    if (onDisconnect) device.addEventListener('gattserverdisconnected', onDisconnect);
+    const server = await device.gatt.connect();
+
+    let notifyCh = null, writeCh = null;
+    const services = await server.getPrimaryServices();
+    for (const s of services) {
+      let chars = [];
+      try { chars = await s.getCharacteristics(); } catch (e) { continue; }
+      const n = chars.find(c => c.properties.notify || c.properties.indicate);
+      const w = chars.find(c => c.properties.write || c.properties.writeWithoutResponse);
+      if (n && w) { notifyCh = n; writeCh = w; break; }
+      notifyCh = notifyCh || n; writeCh = writeCh || w;
+    }
+    if (!notifyCh || !writeCh) throw new Error('Na napravi ni najti serijskega kanala. Je to res OBD adapter?');
+
+    let buf = '', waiter = null;
+    const dec = new TextDecoder();
+    notifyCh.addEventListener('characteristicvaluechanged', e => {
+      buf += dec.decode(e.target.value);
+      if (waiter && buf.includes('>')) { const w = waiter; waiter = null; w(); }
+    });
+    await notifyCh.startNotifications();
+
+    const enc = new TextEncoder();
+    let chain = Promise.resolve();
+
+    async function write(text) {
+      const data = enc.encode(text);
+      for (let i = 0; i < data.length; i += 20) {
+        const part = data.slice(i, i + 20);
+        if (writeCh.properties.writeWithoutResponse && writeCh.writeValueWithoutResponse) await writeCh.writeValueWithoutResponse(part);
+        else await writeCh.writeValue(part);
+      }
+    }
+
+    function sendOne(cmd) {
+      const timeout = /^ATZ|^0100|^ATSP/.test(cmd) ? 12000 : 5000;
+      return new Promise(async (resolve, reject) => {
+        buf = '';
+        const timer = setTimeout(() => { waiter = null; resolve(buf + ' TIMEOUT'); }, timeout);
+        waiter = () => { clearTimeout(timer); const out = buf; buf = ''; resolve(out); };
+        try { await write(cmd + '\r'); } catch (e) { clearTimeout(timer); waiter = null; reject(e); }
+      });
+    }
+
+    return {
+      name: device.name || 'OBD adapter',
+      send(cmd) { const p = chain.then(() => sendOne(cmd)); chain = p.catch(() => {}); return p; },
+      close() { try { device.gatt.disconnect(); } catch (e) { /* že prekinjeno */ } },
+    };
+  }
+
+  root.OBDBle = { connect, supportedHere };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>// Globinska diagnostika (samo branje): kode napak iz vseh modulov (UDS 0x19 0x02),
+// rezultati testov monitorjev (mode 06), zamrznjeni posnetek (mode 02) in
+// identifikacija programa krmilnika (mode 09 CALID / CVN / ime krmilnika).
+// Deluje v brskalniku (window.OBDDiag) in v Node (module.exports) za teste.
+//
+// POZOR: nič od tega še ni bilo preizkušeno na pravem avtu.
+// Vsi ukazi so bralni: 19 02 (ReadDTCInformation), 02, 06, 09 in AT ukazi, ki se ne shranijo.
+(function (root) {
+  'use strict';
+
+  const OBD = (typeof module !== 'undefined' && module.exports) ? require('./core.js') : root.OBD;
+
+  const hex = (n, w = 2) => n.toString(16).toUpperCase().padStart(w, '0');
+  const round = (x, d = 3) => Math.round(x * 10 ** d) / 10 ** d;
+  const sl = x => String(x).replace('.', ',');
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  function bytesOf(h) {
+    const out = [];
+    for (let i = 0; i + 1 < h.length; i += 2) out.push(parseInt(h.substr(i, 2), 16));
+    return out;
+  }
+
+  // ---------- Okvirji ISO-TP (glave izklopljene, ATH0, ATCAF1) ----------
+  // ELM327 pri več okvirjih izpiše vrstico z dolžino (npr. "013"), nato "0:", "1:", ... (po F spet 0).
+  // Prvi okvir ima 6 podatkovnih bajtov, nadaljnji po 7. Vrne seznam sporočil (seznam bajtov).
+  // source: https://www.scantool.net/scantool/downloads/103/elm327dsh.pdf (CAF1 multi-frame format) · confidence: high
+  function frames(raw) {
+    const out = [];
+    let cur = null, pendLen = null;
+    for (const l of OBD.lines(raw)) {
+      const m = /^([0-9A-F]):([0-9A-F]*)$/.exec(l);
+      if (m) {
+        const idx = parseInt(m[1], 16);
+        const cont = cur && pendLen == null && idx === (cur.next & 15) &&
+          (cur.len == null || cur.hex.length < cur.len * 2);
+        if (!cont) { cur = { len: pendLen, hex: '', next: 0 }; out.push(cur); pendLen = null; }
+        cur.hex += m[2];
+        cur.next = idx + 1;
+        continue;
+      }
+      if (/^[0-9A-F]{1,3}$/.test(l)) { pendLen = parseInt(l, 16); cur = null; continue; }
+      cur = null;
+      out.push({ len: null, hex: l });
+    }
+    return out.map(x => { const b = bytesOf(x.hex); return x.len != null ? b.slice(0, x.len) : b; });
+  }
+
+  // ---------- UDS ReadDTCInformation 0x19 / 0x02 (reportDTCByStatusMask) ----------
+  // Zahteva: 19 02 <maska>. Odgovor: 59 02 <availabilityMask> { DTC_hi DTC_mid DTC_lo(FTB) status }*
+  // Negativno: 7F 19 <NRC>; NRC 0x78 = responsePending (pravi odgovor pride kasneje).
+  // source: https://uds-simulation.vercel.app/docs/sid_0x19 ; ISO 14229-1 · confidence: high
+  const UDS_MASK = 'FF'; // vse bite; ECU sam upošteva samo podprte (availability mask)
+
+  // Statusni biti DTC (ISO 14229-1 D.2).
+  // source: https://pyudskit.readthedocs.io/en/latest/reference/dtc-status-bits/ · confidence: high
+  function dtcStatus(s) {
+    const st = {
+      testFailed: !!(s & 0x01), testFailedThisOperationCycle: !!(s & 0x02), pendingDTC: !!(s & 0x04),
+      confirmedDTC: !!(s & 0x08), testNotCompletedSinceLastClear: !!(s & 0x10),
+      testFailedSinceLastClear: !!(s & 0x20), testNotCompletedThisOperationCycle: !!(s & 0x40),
+      warningIndicatorRequested: !!(s & 0x80),
+    };
+    st.state = st.testFailed ? 'aktivna'
+      : (st.confirmedDTC || st.testFailedSinceLastClear) ? 'shranjena'
+        : st.pendingDTC ? 'čakajoča' : null; // samo "test ni končan" ni napaka
+    return st;
+  }
+
+  // Prva dva bajta = koda po SAE J2012 (kot v modu 03), tretji = failure type byte (FTB).
+  // source: ISO 14229-1 DTCFormatIdentifier ISO15031-6 / SAE J2012-DA (https://saemobilus.sae.org/content/J2012DA_201612) · confidence: medium
+  function udsDtc(a, b, c) {
+    const code = OBD.dtcCode(a, b);
+    return { code, ftb: c, full: code + '-' + hex(c) };
+  }
+
+  function parseUds(msgs) {
+    let pending = false, nrc = null;
+    for (const b of msgs || []) {
+      if (b[0] === 0x7F && b[1] === 0x19) {
+        if (b[2] === 0x78) pending = true; else nrc = b[2];
+      } else if (b[0] === 0x59 && b[1] === 0x02) {
+        const dtcs = [];
+        for (let i = 3; i + 3 < b.length; i += 4) {
+          const st = dtcStatus(b[i + 3]);
+          if (!st.state) continue;
+          if (b[i] === 0 && b[i + 1] === 0 && b[i + 2] === 0) continue;
+          dtcs.push(Object.assign(udsDtc(b[i], b[i + 1], b[i + 2]),
+            { status: b[i + 3], state: st.state, mil: st.warningIndicatorRequested }));
+        }
+        return { ok: true, avail: b[2] ?? null, dtcs };
+      }
+    }
+    if (nrc != null) return { ok: false, nrc };
+    if (pending) return { ok: false, pending: true };
+    return { ok: false, noAnswer: true };
+  }
+
+  const NRC_TEXT = {
+    0x10: 'splošna zavrnitev', 0x11: 'storitev ni podprta', 0x12: 'podfunkcija ni podprta',
+    0x13: 'napačna dolžina', 0x22: 'pogoji niso izpolnjeni', 0x31: 'zahteva izven območja',
+    0x7E: 'ni podprto v tej seji', 0x7F: 'storitev ni podprta v tej seji',
+  }; // source: ISO 14229-1 Annex A NRC list (https://www.wikipedia.org/wiki/Unified_Diagnostic_Services) · confidence: high
+
+  // ---------- Seznam modulov ----------
+  // ISO 15765-4 (11-bit): fizični naslovi OBD 7E0–7E7, odgovor = zahteva + 8 (7E8–7EF).
+  // source: https://en.wikipedia.org/wiki/OBD-II_PIDs (CAN 11-bit bus format) · confidence: high
+  // 7E0 = motor, 7E1 = menjalnik je običajno (in potrjeno za VAG: LL_TransContrModulUDS 0x7E1/0x7E9).
+  function stdModules() {
+    const out = [];
+    for (let r = 0x7E0; r <= 0x7E7; r++) {
+      const label = r === 0x7E0 ? 'Motor' : r === 0x7E1 ? 'Menjalnik' : 'Neznan modul 0x' + hex(r, 3);
+      out.push({ req: r, resp: r + 8, label });
+    }
+    return out;
+  }
+
+  // Koncern VW (VW, Audi, Škoda, Seat, Cupra), UDS naslovi, odgovor = zahteva + 0x6A.
+  // source: https://github.com/ConnorHowell/vag-uds-ids (LL_Brake1UDS 713/77D, LL_AirbaUDS 715/77F,
+  //   LL_DashBoardUDS 714/77E, LL_AirCondiUDS 746/7B0, LL_CentrElectUDS 70E/778) · confidence: medium
+  //   (velja za novejše UDS platforme, npr. MQB; starejši VW s TP2.0 ne odgovorijo -> "ni odgovora")
+  const VAG = [
+    { req: 0x713, resp: 0x77D, label: 'ABS/ESP' },
+    { req: 0x715, resp: 0x77F, label: 'Airbag' },
+    { req: 0x714, resp: 0x77E, label: 'Armatura' },
+    { req: 0x746, resp: 0x7B0, label: 'Klima' },
+    { req: 0x70E, resp: 0x778, label: 'Karoserija' },
+  ];
+  // Ford HS-CAN: ABS 760, IPC 720, RCM 737; BCM 726 (pri starejših je na MS-CAN in ne odgovori).
+  // source: https://themustangsource.com/forums/f726/can-bus-how-our-cars-modules-communicate-529879-printthread ;
+  //   https://docs.google.com/spreadsheets/d/1uDSQ1Z5a2Wt8-kjrSiVSlDFGFHnfeuhb3RTMVz95730 · confidence: medium
+  // Odgovor = zahteva + 8 (Fordov običaj, isti kot ISO 15765-4) · confidence: medium
+  const FORD = [
+    { req: 0x760, resp: 0x768, label: 'ABS/ESP' },
+    { req: 0x737, resp: 0x73F, label: 'Airbag' },
+    { req: 0x720, resp: 0x728, label: 'Armatura' },
+    { req: 0x726, resp: 0x72E, label: 'Karoserija' },
+  ];
+  const VAG_MAKES = ['Volkswagen', 'Audi', 'Škoda', 'Seat', 'Cupra'];
+
+  function modules(make) {
+    const extra = VAG_MAKES.includes(make) ? VAG : make === 'Ford' ? FORD : [];
+    return stdModules().concat(extra.map(m => Object.assign({}, m)));
+  }
+  const brandCovered = make => VAG_MAKES.includes(make) || make === 'Ford';
+
+  const SAFETY = { Motor: 1, Menjalnik: 1, 'ABS/ESP': 1, Airbag: 1 };
+  function dtcLevel(label, state) {
+    if (state === 'čakajoča') return 'yellow';
+    return SAFETY[label] ? 'red' : 'yellow';
+  }
+  const MODULE_TEXT = {
+    Airbag: 'Varnostni sistem (zračne blazine, zategovalniki pasov) javlja napako. Lučka airbag je lahko prižgana; lahko pomeni tudi, da so bile blazine po nesreči zamenjane ali izklopljene. Pred prodajo obvezno popravi.',
+    'ABS/ESP': 'Zavorni oz. stabilizacijski sistem javlja napako (npr. senzor hitrosti kolesa, črpalka ABS). Varnostno pomembno.',
+    Menjalnik: 'Krmilnik menjalnika javlja napako. Popravila menjalnika so pogosto draga – preveri na testni vožnji.',
+    Motor: 'Napako javlja krmilnik motorja (ista koda je lahko tudi v osnovnem pregledu).',
+    Armatura: 'Napaka v armaturni plošči (instrumentih). Običajno cenejše popravilo, a preveri delovanje.',
+    Klima: 'Napaka v krmilniku klime. Preveri, ali klima hladi in grelec greje.',
+    Karoserija: 'Napaka v krmilniku karoserije (luči, ključavnice, okna). Preveri delovanje.',
+  };
+  const STATE_TEXT = {
+    aktivna: 'Napaka je prisotna zdaj.',
+    shranjena: 'Napaka trenutno ni prisotna, a je bila potrjena in je zapisana v spominu (zgodovinska).',
+    'čakajoča': 'Napaka je bila zaznana, a še ni potrjena.',
+  };
+
+  // ---------- Mode 06 ----------
+  // CAN format: 46 { MID TID UASID valHi valLo minHi minLo maxHi maxLo }* (MID se ponovi pri vsakem zapisu).
+  // source: https://github.com/secdev/scapy/blob/master/scapy/contrib/automotive/obd/mid/mids.py (OBD_MIDXX) · confidence: high
+  // Tabela Unit and Scaling ID (J1979 Appendix E): [faktor, enota, odmik]. ID >= 0x80 so predznačeni (int16).
+  // source: https://github.com/secdev/scapy/blob/master/scapy/contrib/automotive/obd/mid/mids.py (_unit_and_scaling_fields) · confidence: high
+  const UAS = {
+    0x01: [1, ''], 0x02: [0.1, ''], 0x03: [0.01, ''], 0x04: [0.001, ''], 0x05: [0.0000305, ''], 0x06: [0.000305, ''],
+    0x07: [0.25, 'vrt/min'], 0x08: [0.01, 'km/h'], 0x09: [1, 'km/h'], 0x0A: [0.122, 'mV'], 0x0B: [0.001, 'V'],
+    0x0C: [0.01, 'V'], 0x0D: [0.00390625, 'mA'], 0x0E: [0.001, 'A'], 0x0F: [0.01, 'A'], 0x10: [1, 'ms'],
+    0x11: [100, 'ms'], 0x12: [1, 's'], 0x13: [1, 'mΩ'], 0x14: [1, 'Ω'], 0x15: [1, 'kΩ'], 0x16: [0.1, '°C', -40],
+    0x17: [0.01, 'kPa'], 0x18: [0.0117, 'kPa'], 0x19: [0.079, 'kPa'], 0x1A: [1, 'kPa'], 0x1B: [10, 'kPa'],
+    0x1C: [0.01, '°'], 0x1D: [0.5, '°'], 0x1E: [0.0000305, ''], 0x1F: [0.05, ''], 0x20: [0.0039062, ''],
+    0x22: [1, 'Hz'], 0x24: [1, ''], 0x25: [1, 'km'], 0x26: [0.1, 'mV/ms'], 0x27: [0.01, 'g/s'], 0x28: [1, 'g/s'],
+    0x2F: [0.01, '%'], 0x30: [0.001526, '%'], 0x31: [0.001, 'L'], 0x34: [1, 'min'], 0x35: [10, 'ms'],
+    0x81: [1, ''], 0x82: [0.1, ''], 0x83: [0.01, ''], 0x84: [0.001, ''], 0x85: [0.0000305, ''], 0x86: [0.000305, ''],
+    0x8A: [0.122, 'mV'], 0x8B: [0.001, 'V'], 0x8C: [0.01, 'V'], 0x8D: [0.00390625, 'mA'], 0x8E: [0.001, 'A'],
+    0x90: [1, 'ms'], 0x96: [0.1, '°C'], 0x9C: [0.01, '°'], 0x9D: [0.5, '°'], 0xA8: [1, 'g/s'], 0xA9: [0.25, 'Pa/s'],
+    0xAF: [0.01, '%'], 0xB0: [0.003052, '%'], 0xB1: [2, 'mV/s'], 0xFD: [0.001, 'kPa'], 0xFE: [0.25, 'Pa'],
+  };
+
+  function scale(uas, raw) {
+    const signed = uas >= 0x80;
+    const v = signed && raw >= 0x8000 ? raw - 0x10000 : raw;
+    const s = UAS[uas];
+    if (!s) return { value: v, unit: '?' };
+    return { value: round(v * s[0] + (s[2] || 0), 4), unit: s[1] };
+  }
+
+  function parseMode06(b) {
+    if (!b || b[0] !== 0x46) return [];
+    const out = [];
+    for (let i = 1; i + 8 < b.length; i += 9) {
+      const [mid, tid, uas] = [b[i], b[i + 1], b[i + 2]];
+      if (mid % 0x20 === 0) break; // zapis maske podprtih MID-ov, ne testa
+      const w = k => b[i + k] * 256 + b[i + k + 1];
+      const v = scale(uas, w(3)), mn = scale(uas, w(5)), mx = scale(uas, w(7));
+      out.push({ mid, tid, uas, value: v.value, min: mn.value, max: mx.value, unit: v.unit,
+        pass: v.value >= mn.value && v.value <= mx.value });
+    }
+    return out;
+  }
+
+  // 46 <base> <4 bajti maske> -> množica podprtih MID-ov (base+1 .. base+32).
+  function mode06Supported(b) {
+    const set = new Set();
+    if (!b || b[0] !== 0x46 || b.length < 6 || b[1] % 0x20) return set;
+    const base = b[1];
+    for (let i = 0; i < 32; i++) if (b[2 + (i >> 3)] & (0x80 >> (i & 7))) set.add(base + i + 1);
+    return set;
+  }
+
+  // Imena MID (J1979 Appendix D). source: scapy mids.py on_board_monitoring_ids · confidence: high
+  function midName(mid) {
+    if (mid >= 0x01 && mid <= 0x10) return 'Lambda sonda vrsta ' + (((mid - 1) >> 2) + 1) + ', senzor ' + (((mid - 1) & 3) + 1);
+    if (mid >= 0x21 && mid <= 0x24) return 'Katalizator vrsta ' + (mid - 0x20);
+    if (mid >= 0x31 && mid <= 0x34) return 'EGR vrsta ' + (mid - 0x30);
+    if (mid >= 0x35 && mid <= 0x38) return 'Variabilno krmiljenje ventilov vrsta ' + (mid - 0x34);
+    if (mid >= 0x39 && mid <= 0x3D) return 'Hlapi goriva (EVAP)';
+    if (mid >= 0x41 && mid <= 0x50) return 'Grelec lambda sonde vrsta ' + (((mid - 0x41) >> 2) + 1) + ', senzor ' + (((mid - 0x41) & 3) + 1);
+    if (mid >= 0x61 && mid <= 0x64) return 'Grejan katalizator vrsta ' + (mid - 0x60);
+    if (mid >= 0x71 && mid <= 0x74) return 'Sekundarni zrak ' + (mid - 0x70);
+    if (mid >= 0x81 && mid <= 0x84) return 'Sistem goriva vrsta ' + (mid - 0x80);
+    if (mid === 0x85 || mid === 0x86) return 'Tlak polnjenja (turbo) vrsta ' + (mid - 0x84);
+    if (mid === 0x90 || mid === 0x91) return 'NOx adsorber vrsta ' + (mid - 0x8F);
+    if (mid === 0x98 || mid === 0x99) return 'NOx katalizator (SCR) vrsta ' + (mid - 0x97);
+    if (mid === 0xA1) return 'Izpadi vžiga – skupno';
+    if (mid >= 0xA2 && mid <= 0xAD) return 'Izpadi vžiga valj ' + (mid - 0xA1);
+    if (mid === 0xB0 || mid === 0xB1) return 'Filter delcev (DPF) vrsta ' + (mid - 0xAF);
+    return 'Monitor 0x' + hex(mid);
+  }
+  // Standardni TID 01–0A za lambda sonde (J1979). source: scapy mids.py standardized_test_ids · confidence: high
+  const TID_O2 = {
+    1: 'prag napetosti bogato→revno', 2: 'prag napetosti revno→bogato', 3: 'nizka napetost za čas preklopa',
+    4: 'visoka napetost za čas preklopa', 5: 'čas preklopa bogato→revno', 6: 'čas preklopa revno→bogato',
+    7: 'najnižja napetost', 8: 'najvišja napetost', 9: 'čas med preklopi', 10: 'perioda senzorja',
+  };
+  const tidName = (mid, tid) => (mid <= 0x10 && TID_O2[tid]) ? TID_O2[tid] : 'test 0x' + hex(tid);
+
+  // Izpadi vžiga: MID A2–AD = valj 1–12; TID 0B = EWMA števila izpadov zadnjih 10 voženj, 0C = zadnja/trenutna vožnja.
+  // source: https://www.fordservicecontent.com/Ford_Content/catalog/motorcraft/OBD-Operations-Summary-Gasoline-2020-2023.pdf
+  //   ("A2 – AD $0B EWMA misfire counts for last 10 driving cycles", "$0C Misfire counts for last/current driving cycle") · confidence: high
+  function misfire(records) {
+    const by = {};
+    for (const r of records) {
+      if (r.mid < 0xA2 || r.mid > 0xAD || (r.tid !== 0x0B && r.tid !== 0x0C)) continue;
+      const cyl = r.mid - 0xA1;
+      by[cyl] = by[cyl] || { cyl, ewma: null, last: null };
+      by[cyl][r.tid === 0x0B ? 'ewma' : 'last'] = r.value;
+    }
+    return Object.values(by).sort((a, b) => a.cyl - b.cyl);
+  }
+
+  // Meje za izpade vžiga (lastna ocena, confidence: low):
+  // 4-taktni motor: na 1000 vrtljajev vsak valj vžge 500-krat. OBD sproži kodo P030x tipično pri ~1–2 %
+  // izpadov v oknu 1000 vrtljajev (4-valjnik: 2000 vžigov -> 20–40 izpadov). Zdrav motor ima tu 0 (redko 1–2
+  // zaradi slabe ceste). Zato: >= 20 izpadov na vožnjo v povprečju (ali >= 50 v zadnji vožnji) je velikostni red,
+  // pri katerem bi krmilnik kmalu prižgal lučko -> rdeče; >= 5 povprečno ali >= 10 v zadnji vožnji -> rumeno.
+  // source (meja 1–2 %): https://arb.ca.gov/regact/hdobd05/fro.pdf (misfire detection thresholds) · confidence: low
+  const MIS_RED_EWMA = 20, MIS_RED_LAST = 50, MIS_Y_EWMA = 5, MIS_Y_LAST = 10;
+  function misfireLevel(m) {
+    const e = m.ewma || 0, l = m.last || 0;
+    if (e >= MIS_RED_EWMA || l >= MIS_RED_LAST) return 'red';
+    if (e >= MIS_Y_EWMA || l >= MIS_Y_LAST) return 'yellow';
+    return null;
+  }
+
+  // ---------- Mode 02 (zamrznjeni posnetek, okvir 0) ----------
+  // Zahteva 02 <PID> <okvir>; odgovor 42 <PID> <okvir> <podatki>. PID 02 = koda, ki je posnetek sprožila (0000 = ni posnetka).
+  // source: https://en.wikipedia.org/wiki/OBD-II_PIDs (Service 02) · confidence: high
+  // Formule (enake kot mode 01): 04 A*100/255 %, 05 A-40 °C, 0C (256A+B)/4 vrt/min, 0D A km/h.
+  // source: https://en.wikipedia.org/wiki/OBD-II_PIDs · confidence: high
+  const FF = { '04': [1, b => Math.round(b[0] * 1000 / 255) / 10], '05': [1, b => b[0] - 40], '0C': [2, b => (b[0] * 256 + b[1]) / 4], '0D': [1, b => b[0]] };
+
+  function ffBytes(raw, p) {
+    for (const b of frames(raw)) {
+      for (let i = 0; i + 2 < b.length; i++) if (b[i] === 0x42 && b[i + 1] === p && b[i + 2] === 0) return b.slice(i + 3);
+    }
+    return null;
+  }
+  function parseFreeze(map) {
+    const d = ffBytes(map['0202'], 0x02);
+    if (!d || d.length < 2 || (d[0] === 0 && d[1] === 0)) return null;
+    const val = k => { const b = ffBytes(map['02' + k], parseInt(k, 16)); return b && b.length >= FF[k][0] ? FF[k][1](b) : null; };
+    return { dtc: OBD.dtcCode(d[0], d[1]), rpm: val('0C'), speed: val('0D'), coolant: val('05'), load: val('04') };
+  }
+  function freezeText(f) {
+    const p = [];
+    if (f.rpm != null) p.push(sl(f.rpm) + ' vrt/min');
+    if (f.speed != null) p.push(f.speed + ' km/h');
+    if (f.coolant != null) p.push(f.coolant + ' °C');
+    if (f.load != null) p.push('obremenitev motorja ' + sl(f.load) + ' %');
+    return p.length ? 'napaka se je zgodila pri ' + p.join(', ') : 'ni dodatnih podatkov o trenutku napake';
+  }
+
+  // ---------- Mode 09 ----------
+  // CAN: 49 <InfoType> <število zapisov> + podatki. 04 CALID: 16 ASCII znakov na zapis (dopolnjeno z 0x00);
+  // 06 CVN: 4 bajti na zapis (izpis hex); 0A ime krmilnika: 20 ASCII znakov.
+  // source: https://en.wikipedia.org/wiki/OBD-II_PIDs (Service 09) ; scapy iids.py OBD_IID04/06/0A · confidence: high
+  const SIZE09 = { 0x04: 16, 0x06: 4, 0x0A: 20 };
+  const asciiOf = arr => arr.filter(x => x >= 0x20 && x < 0x7F).map(x => String.fromCharCode(x)).join('').trim();
+
+  function split09(data, pid, count) {
+    const n = SIZE09[pid];
+    const out = [];
+    for (let i = 0; i < data.length && (count == null || out.length < count); i += n) {
+      const chunk = data.slice(i, i + n);
+      const v = pid === 0x06 ? (chunk.length === 4 ? chunk.map(x => hex(x)).join('') : '') : asciiOf(chunk);
+      if (v) out.push(v);
+    }
+    return out;
+  }
+  function parse09(b, pid) {
+    if (!b || b[0] !== 0x49 || b[1] !== pid || !SIZE09[pid]) return [];
+    return split09(b.slice(3), pid, b[2] || null);
+  }
+  // Ne-CAN (ISO 9141 / KWP): več vrstic "49 <pid> <zap. št.> + 4 bajti" (kot VIN v core.js) · confidence: medium
+  function read09(raw, pid, isCan) {
+    const ms = frames(raw).filter(b => b[0] === 0x49 && b[1] === pid);
+    if (!ms.length) return [];
+    if (isCan || ms.length === 1 && ms[0].length > 7) return [...new Set(ms.flatMap(b => parse09(b, pid)))];
+    const data = ms.sort((a, b) => a[2] - b[2]).flatMap(b => b.slice(3));
+    return split09(data, pid, null);
+  }
+
+  // ---------- Primerjava programa krmilnika z drugimi istimi modeli ----------
+  const calOf = x => !x ? null : x.ecus ? x : (x.data && x.data.deep && x.data.deep.calibration) || x.calibration || null;
+  const engineEcu = cal => cal && cal.ecus && cal.ecus.length ? (cal.ecus.find(e => e.id === '7E0') || cal.ecus[0]) : null;
+  function mostCommon(list) {
+    const cnt = new Map();
+    list.forEach(v => cnt.set(v, (cnt.get(v) || 0) + 1));
+    let best = null, n = 0;
+    cnt.forEach((c, v) => { if (c > n) { best = v; n = c; } });
+    return { value: best, count: n };
+  }
+
+  function compareCalibration(current, previousInspectionsOfSameModel) {
+    const e = engineEcu(calOf(current));
+    if (!e) return null;
+    const cur = { calid: (e.calids || []).join(' + '), cvn: (e.cvns || []).join(' + ') };
+    const prev = (previousInspectionsOfSameModel || []).map(p => engineEcu(calOf(p))).filter(Boolean)
+      .map(p => ({ calid: (p.calids || []).join(' + '), cvn: (p.cvns || []).join(' + ') }));
+    const diffs = [];
+    for (const k of ['calid', 'cvn']) {
+      if (!cur[k]) continue;
+      const vals = prev.map(p => p[k]).filter(Boolean);
+      if (vals.length < 2) continue;
+      const m = mostCommon(vals);
+      if (m.count >= 2 && m.value !== cur[k]) diffs.push({ k, cur: cur[k], common: m.value, n: m.count, of: vals.length });
+    }
+    if (!diffs.length) return null;
+    const name = { calid: 'oznaka programa (CALID)', cvn: 'kontrolna vsota programa (CVN)' };
+    return {
+      level: 'yellow',
+      title: 'Program krmilnika se razlikuje od drugih istih modelov – možna predelava (chiptuning)',
+      detail: diffs.map(d => name[d.k] + ' je ' + d.cur + ', pri ' + d.n + ' od ' + d.of + ' prejšnjih pregledov istega modela pa ' + d.common).join('; ') +
+        '. Razlika je lahko tudi običajna tovarniška posodobitev programa (npr. na servisu), drugačna izvedba motorja ali letnik. Preveri servisno knjižico in vprašaj prodajalca.',
+    };
+  }
+
+  // ---------- Potek ----------
+
+  async function runDeepDiag(ctx) {
+    const findings = [];
+    const add = (level, title, detail, extra) => findings.push(Object.assign({ level, title, detail }, extra || {}));
+    const step = t => { try { ctx.onStep && ctx.onStep(t); } catch (e) { /* ignoriraj */ } };
+    const stop = () => { try { return !!(ctx.cancelled && ctx.cancelled()); } catch (e) { return false; } };
+    const log = [];
+    const send = async cmd => {
+      let r;
+      try { r = String(await ctx.send(cmd)); } catch (e) { r = 'ERROR ' + (e && e.message); }
+      log.push([cmd, r.replace(/[\r\n]+/g, ' | ').replace(/>/g, '').trim()]);
+      return r;
+    };
+    const isCan = !!ctx.isCan;
+    const data = { modules: [], mode06: { supported: [], tests: [] }, misfire: [], freezeFrame: null, calibration: { ecus: [] }, log };
+
+    const target = async (req, resp) => {
+      await send('ATSH' + hex(req, 3));
+      await send('ATCRA' + hex(resp, 3));
+      await send('ATFCSH' + hex(req, 3));
+    };
+
+    let changed = false;
+    try {
+      if (!isCan) {
+        add('info', 'Napake ostalih modulov niso prebrane', 'Avto ne uporablja vodila CAN (protokol ' + (ctx.protocol || '?') + '). Branje ABS, airbag in drugih modulov ter testi monitorjev (mode 06) so podprti samo na CAN.');
+      } else if (!stop()) {
+        // Nadzor pretoka ročno na naslov modula: pri VW se odgovor (npr. 77D) ne razlikuje od zahteve za 8.
+        // source: https://www.scantool.net/scantool/downloads/103/elm327dsh.pdf (FC SH / FC SD / FC SM) · confidence: medium
+        changed = true;
+        await send('ATH0');
+        await send('ATFCSH7E0');
+        await send('ATFCSD300000');
+        await send('ATFCSM1');
+
+        // 1) Kode iz vseh modulov
+        for (const m of modules(ctx.make)) {
+          if (stop()) break;
+          step('Branje napak: ' + m.label);
+          await target(m.req, m.resp);
+          let res = parseUds(frames(await send('1902' + UDS_MASK)));
+          for (let i = 0; i < 2 && res.pending; i++) { await sleep(300); res = parseUds(frames(await send('1902' + UDS_MASK))); }
+          const rec = { label: m.label, req: hex(m.req, 3), resp: hex(m.resp, 3), answered: res.ok, nrc: res.nrc ?? null, dtcs: res.ok ? res.dtcs : [] };
+          data.modules.push(rec);
+          for (const d of rec.dtcs) {
+            add(dtcLevel(m.label, d.state), m.label + ': napaka ' + d.code + ' (' + d.state + ')',
+              (MODULE_TEXT[m.label] || 'Napaka v modulu ' + m.label + '.') + ' ' + STATE_TEXT[d.state] +
+              ' Opis kode: ' + OBD.dtcText(d.code) + (d.code[1] !== '0' ? ' (koda proizvajalca – opis je samo splošen, točen pomen pove servisni čitalec znamke)' : '') + '. Podtip napake: 0x' + hex(d.ftb) + '.',
+              { module: m.label, code: d.code });
+          }
+        }
+        const ans = data.modules.filter(m => m.answered);
+        if (data.modules.length) {
+          if (!ans.length) add('info', 'Noben modul ni odgovoril na branje napak', 'Avto morda ne podpira UDS na teh naslovih ali pa je prehod (gateway) zaklenjen. Napake motorja so v osnovnem pregledu.');
+          else add('info', 'Prebranih modulov: ' + ans.length + ' od ' + data.modules.length,
+            'Odgovorili: ' + ans.map(m => m.label).join(', ') + '.' + (data.modules.some(m => m.nrc != null) ? ' Branje zavrnili: ' + data.modules.filter(m => m.nrc != null).map(m => m.label + ' (' + (NRC_TEXT[m.nrc] || '0x' + hex(m.nrc)) + ')').join(', ') + '.' : ''));
+        }
+        if (!brandCovered(ctx.make)) add('info', 'Za znamko ' + (ctx.make || 'neznano') + ' prebrani samo standardni moduli',
+          'Prebrani so samo krmilniki na standardnih naslovih OBD (motor, menjalnik ...). ABS, airbag in drugi moduli te znamke potrebujejo posebne naslove, ki jih še nimamo.');
+
+        // 2) Mode 06 na krmilniku motorja
+        if (!stop()) {
+          step('Rezultati testov monitorjev');
+          await target(0x7E0, 0x7E8);
+          const sup = new Set();
+          for (const base of [0x00, 0x20, 0x40, 0x60, 0x80, 0xA0]) {
+            frames(await send('06' + hex(base))).forEach(b => mode06Supported(b).forEach(x => sup.add(x)));
+          }
+          const mids = [...sup].filter(x => x % 0x20).sort((a, b) => a - b).slice(0, 64);
+          data.mode06.supported = mids.map(x => hex(x));
+          for (const mid of mids) {
+            if (stop()) break;
+            for (const b of frames(await send('06' + hex(mid)))) data.mode06.tests.push(...parseMode06(b).filter(r => r.mid === mid));
+          }
+          data.misfire = misfire(data.mode06.tests);
+          for (const mf of data.misfire) {
+            const lv = misfireLevel(mf);
+            if (!lv) continue;
+            add(lv, 'Izpadi vžiga – valj ' + mf.cyl + ': ' + sl(mf.ewma ?? 0) + ' na vožnjo (povprečje)',
+              'Krmilnik je v zadnjih ~10 vožnjah povprečno naštel ' + sl(mf.ewma ?? 0) + ' izpadov vžiga na tem valju' +
+              (mf.last != null ? ', v zadnji vožnji ' + sl(mf.last) : '') + '. Zdrav motor ima tu 0. Možni vzroki: svečka, vžigalna tuljava, injektor ali slaba kompresija. Preveri pred nakupom.');
+          }
+          const lowMis = data.misfire.filter(m => !misfireLevel(m) && ((m.ewma || 0) > 0 || (m.last || 0) > 0));
+          if (lowMis.length) add('info', 'Občasni posamezni izpadi vžiga (' + lowMis.length + ' valj/i)',
+            lowMis.map(m => 'valj ' + m.cyl + ': ' + sl(m.ewma ?? 0) + ' povpr., ' + sl(m.last ?? 0) + ' zadnja vožnja').join('; ') + '. Tako majhne vrednosti so običajno nepomembne.');
+          for (const t of data.mode06.tests) {
+            if (t.pass) continue;
+            if (t.mid >= 0xA1 && t.mid <= 0xAD && data.misfire.some(m => m.cyl === t.mid - 0xA1 && misfireLevel(m))) continue;
+            add('yellow', midName(t.mid) + ': test izven meje (' + sl(t.value) + (t.unit && t.unit !== '?' ? ' ' + t.unit : '') + ')',
+              'Krmilnik je izmeril ' + sl(t.value) + (t.unit && t.unit !== '?' ? ' ' + t.unit : '') + ', dovoljeno je ' + sl(t.min) + '–' + sl(t.max) + ' (' + tidName(t.mid, t.tid) + '). ' +
+              'Komponenta je na meji okvare ali že okvarjena, čeprav lučka še ne sveti.');
+          }
+        }
+      }
+
+      // 3) Mode 02 – zamrznjeni posnetek (na CAN fizično na 7E0, sicer privzeta glava)
+      if (!stop()) {
+        step('Zamrznjeni posnetek napake');
+        if (isCan) await target(0x7E0, 0x7E8);
+        const map = { '0202': await send('020200') };
+        if (frames(map['0202']).some(b => b[0] === 0x42)) {
+          for (const k of ['0C', '0D', '05', '04']) map['02' + k] = await send('02' + k + '00');
+        }
+        data.freezeFrame = parseFreeze(map);
+        if (data.freezeFrame) add('info', 'Zamrznjeni posnetek napake ' + data.freezeFrame.dtc,
+          OBD.dtcText(data.freezeFrame.dtc) + ': ' + freezeText(data.freezeFrame) + '.', { code: data.freezeFrame.dtc });
+      }
+
+      // 4) Mode 09 – identifikacija programa
+      const ecuList = isCan ? [{ req: 0x7E0, resp: 0x7E8, label: 'Motor' }, { req: 0x7E1, resp: 0x7E9, label: 'Menjalnik' }] : [{ label: 'Motor' }];
+      for (const e of ecuList) {
+        if (stop()) break;
+        step('Program krmilnika: ' + e.label);
+        if (isCan) await target(e.req, e.resp);
+        const calids = read09(await send('0904'), 0x04, isCan);
+        if (!calids.length && e.label !== 'Motor') continue;
+        const cvns = calids.length ? read09(await send('0906'), 0x06, isCan) : [];
+        const names = calids.length ? read09(await send('090A'), 0x0A, isCan) : [];
+        if (!calids.length) continue;
+        const rec = { id: e.req ? hex(e.req, 3) : null, module: e.label, calids, cvns, ecuName: names[0] || null };
+        data.calibration.ecus.push(rec);
+        add('info', 'Program krmilnika (' + e.label + '): ' + calids.join(', '),
+          'CVN (kontrolna vsota): ' + (cvns.join(', ') || 'ni podatka') + (rec.ecuName ? '. Ime krmilnika: ' + rec.ecuName : '') +
+          '. Shrani za primerjavo z drugimi istimi modeli (razlika lahko pomeni predelavo ali posodobitev).');
+      }
+    } finally {
+      if (changed) for (const c of ['ATFCSM0', 'ATCRA', 'ATAR', 'ATSH7DF', 'ATH0']) await send(c);
+    }
+    return { data, findings };
+  }
+
+  // ---------- Simulator ----------
+  // Ključi: "GLAVA|UKAZ" (npr. "715|1902FF") za odgovore, ki so odvisni od ATSH; ali samo "UKAZ".
+  // Simulator mora slediti zadnjemu ATSH (privzeto 7DF) – glej simTransport().
+  function isoTp(body) {
+    const b = body.match(/../g);
+    if (b.length <= 7) return body;
+    const out = [hex(b.length, 3)];
+    for (let i = 0, f = 0; i < b.length; f++) {
+      const n = f === 0 ? 6 : 7;
+      out.push(hex(f & 15, 1) + ':' + b.slice(i, i + n).join('').padEnd(n * 2, '0'));
+      i += n;
+    }
+    return out.join('\r');
+  }
+  const str = (s, n) => [...s].map(c => hex(c.charCodeAt(0))).join('').padEnd(n * 2, '0');
+  const rec06 = (mid, tid, uas, v, mn, mx) => hex(mid) + hex(tid) + hex(uas) + hex(v, 4) + hex(mn, 4) + hex(mx, 4);
+  const mask06 = (base, mids) => {
+    const b = [0, 0, 0, 0];
+    mids.forEach(p => { const i = p - base - 1; if (i >= 0 && i < 32) b[i >> 3] |= 0x80 >> (i & 7); });
+    return '46' + hex(base) + b.map(x => hex(x)).join('');
+  };
+  const udsResp = list => isoTp('5902FF' + list.map(([c, ftb, st]) => {
+    const l = 'PCBU'.indexOf(c[0]);
+    return hex((l << 6) | (parseInt(c[1], 16) << 4) | parseInt(c[2], 16)) + c.slice(3) + hex(ftb) + hex(st);
+  }).join(''));
+
+  function buildSim(o) {
+    const s = {};
+    const mods = stdModules().slice(0, 2).concat(VAG);
+    mods.forEach(m => { s[hex(m.req, 3) + '|1902FF'] = udsResp(o.dtcs[m.label] || []); });
+    Object.assign(s, o.rawUds || {});
+    const E = '7E0|';
+    s[E + '0600'] = mask06(0x00, [0x01, 0x02, 0x20]);
+    s[E + '0620'] = mask06(0x20, [0x21, 0x40]);
+    s[E + '0640'] = mask06(0x40, [0x60]);
+    s[E + '0660'] = mask06(0x60, [0x80]);
+    s[E + '0680'] = mask06(0x80, [0xA0]);
+    s[E + '06A0'] = mask06(0xA0, [0xA1, 0xA2, 0xA3, 0xA4, 0xA5]);
+    s[E + '0601'] = isoTp('46' + rec06(0x01, 0x05, 0x10, 72, 0, 300) + rec06(0x01, 0x06, 0x10, 80, 0, 300));
+    s[E + '0602'] = isoTp('46' + rec06(0x02, 0x01, 0x0A, 3689, 2459, 7377));
+    s[E + '0621'] = isoTp('46' + rec06(0x21, 0x91, 0x01, o.cat, 0x0020, 0xFFFF));
+    const tot = o.mis.reduce((a, m) => [a[0] + m[0], a[1] + m[1]], [0, 0]);
+    s[E + '06A1'] = isoTp('46' + rec06(0xA1, 0x0B, 0x24, tot[0], 0, 0xFFFF) + rec06(0xA1, 0x0C, 0x24, tot[1], 0, 0xFFFF));
+    o.mis.forEach(([e, l], i) => { s[E + '06' + hex(0xA2 + i)] = isoTp('46' + rec06(0xA2 + i, 0x0B, 0x24, e, 0, 0xFFFF) + rec06(0xA2 + i, 0x0C, 0x24, l, 0, 0xFFFF)); });
+    Object.assign(s, o.freeze);
+    s[E + '0904'] = isoTp('490401' + str(o.calid, 16));
+    s[E + '0906'] = isoTp('490601' + o.cvn);
+    s[E + '090A'] = isoTp('490A01' + str('ECM\0-EngineControl', 20));
+    s['7E1|0904'] = isoTp('490401' + str(o.tcmCalid, 16));
+    s['7E1|0906'] = isoTp('490601' + o.tcmCvn);
+    return s;
+  }
+
+  const SIM = {
+    healthy: buildSim({
+      dtcs: {}, cat: 0x0050, mis: [[0, 0], [0, 0], [0, 0], [0, 0]],
+      freeze: { '7E0|020200': '4202000000' },
+      calid: '04E906027JT', cvn: '9C1E22F0', tcmCalid: '0CW300040H', tcmCvn: '5A11C3D2',
+    }),
+    faulty: buildSim({
+      dtcs: {
+        Motor: [['P0303', 0x00, 0x09]],
+        Airbag: [['B1234', 0x13, 0x28]],
+        'ABS/ESP': [['C0035', 0x00, 0x09], ['C0036', 0x00, 0x08]],
+        Klima: [['B1050', 0x13, 0x08]],
+      },
+      rawUds: { '714|1902FF': '7F1978\r5902FF', '70E|1902FF': '7F1911' },
+      cat: 0x0010, mis: [[0, 1], [1, 0], [35, 48], [0, 0]],
+      freeze: {
+        '7E0|020200': '4202000303', '7E0|020C00': '420C003200', '7E0|020D00': '420D006E',
+        '7E0|020500': '42050084', '7E0|020400': '42040073',
+      },
+      calid: '04E906027HE', cvn: '1A2B3C4D', tcmCalid: '0CW300040H', tcmCvn: '5A11C3D2',
+    }),
+  };
+
+  // Simulirani adapter, ki sledi ATSH in odgovarja iz SIM[scenario].
+  function simTransport(scenario) {
+    const map = SIM[scenario] || SIM.healthy;
+    let hdr = '7DF';
+    return {
+      async send(cmd) {
+        const c = String(cmd).replace(/\s+/g, '').toUpperCase();
+        if (c.startsWith('ATSH')) { hdr = c.slice(4); return 'OK\r\r>'; }
+        if (c.startsWith('AT')) return 'OK\r\r>';
+        const r = map[hdr + '|' + c] ?? map[c];
+        return (r == null ? 'NO DATA' : r) + '\r\r>';
+      },
+    };
+  }
+
+  const api = {
+    runDeepDiag, compareCalibration, frames, dtcStatus, udsDtc, parseUds, modules, scale, parseMode06,
+    mode06Supported, misfire, misfireLevel, midName, parseFreeze, freezeText, parse09, read09, SIM, simTransport,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.OBDDiag = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>// Vodeni testi pri stoječem avtu (zagon, alternator pod obremenitvijo, 2500 obratov, prosti tek).
+// Uporabnika vodijo slovenska navodila prek ctx.prompt. Samo BRANJE: uporablja le ATRV in mod 01.
+// Deluje v brskalniku (window.OBDChecks) in v Node (module.exports) za teste.
+// POZOR: nič od tega še ni bilo preizkušeno na pravem avtu – pragovi so iz strokovne literature (glej "source").
+(function (root) {
+  'use strict';
+
+  const OBD = (typeof module !== 'undefined' && module.exports) ? require('./core.js') : root.OBD;
+
+  // ---------- Pomožne ----------
+
+  const r1 = x => Math.round(x * 10) / 10;
+  const r2 = x => Math.round(x * 100) / 100;
+  const fmt = (x, d = 1) => (x == null || !isFinite(x)) ? '?' : Number(x).toFixed(d).replace('.', ',');
+  const sgn = (x, d = 0) => (x > 0 ? '+' : '') + fmt(x, d);
+  const avg = a => { const v = (a || []).filter(x => x != null && isFinite(x)); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
+  const F = (level, title, detail) => ({ level, title, detail });
+
+  const DEFAULT_TIMING = {
+    restReads: 3,          // branj napetosti v mirovanju pred zagonom
+    crankTimeoutMs: 10000, // koliko čakamo na zagon po "Naprej"
+    afterStartMs: 10000,   // napetost merimo 10 s po zagonu
+    chargeMeasureMs: 3000, // povprečenje napetosti polnjenja
+    loadSettleMs: 10000,   // čakanje po vklopu porabnikov
+    idleTrimMs: 5000,      // korekcije goriva v prostem teku
+    rpmHoldMs: 30000,      // koliko časa v pasu 2200–2800 obratov
+    rpmHoldMaxMs: 60000,   // največ skupaj za test 2500
+    idleMs: 20000,         // vzorčenje prostega teka
+    settleMs: 3000,        // umiritev po spustu plina
+    pollMs: 0,             // premor med cikli branja (adapter sam omeji hitrost)
+  };
+
+  function env(ctx) {
+    const timing = Object.assign({}, DEFAULT_TIMING, ctx.timing || {});
+    const now = ctx.now || (() => Date.now());
+    const sleep = ctx.sleep || (ms => new Promise(r => setTimeout(r, ms)));
+    const cancelled = () => !!(ctx.cancelled && ctx.cancelled());
+    const step = (t, p) => { try { ctx.onStep && ctx.onStep(t, p); } catch (e) { /* UI napaka ne sme ustaviti testa */ } };
+    const prompt = t => ctx.prompt ? ctx.prompt(t) : Promise.resolve();
+    async function send(cmd) {
+      try { return String(await ctx.send(cmd)); } catch (e) { return 'NO DATA'; }
+    }
+    return { timing, now, sleep, cancelled, step, prompt, send };
+  }
+
+  // Bajti odgovora 41 <pid> ... (enako kot v core.js, ki te funkcije ne izvaža).
+  function pidBytes(raw, p) {
+    for (const b of OBD.payload(raw)) {
+      for (let i = 0; i + 1 < b.length; i++) if (b[i] === 0x41 && b[i + 1] === p) return b.slice(i + 2);
+    }
+    return null;
+  }
+
+  // Dekodiranje PID-ov, ki jih core.js nima (03, 10, 14–1B); ostale prepusti OBD.pid.
+  // source: https://en.wikipedia.org/wiki/OBD-II_PIDs#Service_01 · confidence: high
+  function decodePid(raw, p) {
+    if (p === 0x03) { const b = pidBytes(raw, p); return b && b.length >= 1 ? b[0] : null; } // 1 open loop, 2 closed loop ...
+    if (p === 0x10) { const b = pidBytes(raw, p); return b && b.length >= 2 ? r2((b[0] * 256 + b[1]) / 100) : null; } // MAF g/s
+    if (p >= 0x14 && p <= 0x1B) { // ozkopasovna lambda sonda: A/200 V, B = STFT (FF = ne uporablja se za trim)
+      const b = pidBytes(raw, p);
+      if (!b || b.length < 2) return null;
+      return { volts: r2(b[0] / 200), trim: b[1] === 0xFF ? null : r1((b[1] - 128) * 100 / 128) };
+    }
+    return OBD.pid(raw, p);
+  }
+
+  const hex2 = p => p.toString(16).toUpperCase().padStart(2, '0');
+  async function readPid(E, p) { return decodePid(await E.send('01' + hex2(p)), p); }
+  async function readVolt(E) { return OBD.voltage(await E.send('ATRV')); }
+
+  // Podprti PID-i 01–20 (null, če adapter ne odgovori – takrat poskusimo vse).
+  async function supportedSet(E) {
+    const raw = await E.send('0100');
+    const s = OBD.supported(raw, 0x00);
+    return s.size ? s : null;
+  }
+  const has = (sup, p) => sup == null || sup.has(p);
+
+  // Ali motor teče: true / false / null (ni podatka).
+  async function engineRunning(E) {
+    const rpm = await readPid(E, 0x0C);
+    if (rpm == null) return { running: null, rpm: null };
+    return { running: rpm > 400, rpm };
+  }
+
+  // ---------- Čiste analize (testirane posebej) ----------
+
+  function rpmStats(samples) {
+    const v = (samples || []).map(s => (s && typeof s === 'object') ? s.rpm : s).filter(x => x != null && isFinite(x));
+    if (!v.length) return null;
+    const mean = avg(v);
+    const std = Math.sqrt(v.reduce((s, x) => s + (x - mean) ** 2, 0) / v.length);
+    return {
+      n: v.length, mean: Math.round(mean), std: r1(std),
+      maxDev: Math.round(Math.max(...v.map(x => Math.abs(x - mean)))),
+      min: Math.round(Math.min(...v)), max: Math.round(Math.max(...v)),
+    };
+  }
+
+  // Skrajša krivuljo na največ n točk, a ohrani najnižjo napetost.
+  function downsample(pts, n = 300) {
+    if (!pts || pts.length <= n) return (pts || []).slice();
+    const step = pts.length / n;
+    const out = [];
+    let minI = 0;
+    pts.forEach((p, i) => { if (p.v < pts[minI].v) minI = i; });
+    for (let k = 0; k < n; k++) out.push(Math.floor(k * step));
+    if (!out.includes(minI)) {
+      let best = 0;
+      out.forEach((idx, j) => { if (Math.abs(idx - minI) < Math.abs(out[best] - minI)) best = j; });
+      out[best] = minI;
+    }
+    return [...new Set(out)].sort((a, b) => a - b).map(i => pts[i]);
+  }
+
+  // Analiza zagona. in: { restV, volts:[{t,v}], rpms:[{t,rpm}], afterStartMs }
+  // - padec = najnižja točka; začetek zaganjanja = zadnja točka pred minimumom nad sredino med mirovanjem in minimumom
+  //   (tako predgretje svečk pri dizlu ali vklop črpalke ne podaljša izmerjenega časa).
+  // - zagon = prvi RPM > 400 po začetku; če RPM ni na voljo, napetost > mirovanje + 0,5 V (alternator polni).
+  function analyseCrank(input) {
+    const inp = input || {};
+    const volts = (inp.volts || []).filter(p => p && p.v != null).sort((a, b) => a.t - b.t);
+    const rpms = (inp.rpms || []).filter(p => p && p.rpm != null).sort((a, b) => a.t - b.t);
+    const afterStartMs = inp.afterStartMs == null ? DEFAULT_TIMING.afterStartMs : inp.afterStartMs;
+    const out = { restV: null, minV: null, minT: null, crankStartT: null, startT: null, crankMs: null,
+      started: false, crankDetected: false, afterV: null, rpmSupported: rpms.length > 0 };
+    let restV = inp.restV != null ? inp.restV : (volts.length ? volts[0].v : null);
+    out.restV = restV;
+    if (!volts.length) {
+      const st = rpms.find(p => p.rpm > 400);
+      if (st) { out.started = true; out.startT = st.t; }
+      return out;
+    }
+    let mi = 0;
+    volts.forEach((p, i) => { if (p.v < volts[mi].v) mi = i; });
+    out.minV = volts[mi].v; out.minT = volts[mi].t;
+    if (restV - out.minV < 0.8) {
+      // ni opaznega padca: morda se je zagnal (zelo močen akumulator) ali pa sploh ni bilo zaganjanja
+      const st = rpms.find(p => p.rpm > 400);
+      if (st) { out.started = true; out.startT = st.t; }
+      return out;
+    }
+    out.crankDetected = true;
+    const mid = (restV + out.minV) / 2;
+    let si = mi;
+    while (si > 0 && volts[si - 1].v < mid) si--;
+    out.crankStartT = volts[si].t;
+    let st = rpms.find(p => p.t >= out.crankStartT && p.rpm > 400);
+    if (!st && !rpms.some(p => p.t >= out.crankStartT)) {
+      const vs = volts.find(p => p.t > out.minT && p.v > restV + 0.5);
+      if (vs) st = { t: vs.t };
+    }
+    if (st) {
+      out.started = true; out.startT = st.t; out.crankMs = st.t - out.crankStartT;
+      const target = st.t + afterStartMs;
+      const tail = volts.filter(p => p.t >= target - 1000 && p.t <= target + 500).map(p => p.v);
+      const last = volts.filter(p => p.t > st.t);
+      out.afterV = tail.length ? r1(avg(tail)) : (last.length && last[last.length - 1].t - st.t >= afterStartMs * 0.5 ? last[last.length - 1].v : null);
+    }
+    return out;
+  }
+
+  // source: https://www.boschautoparts.com/documents/647135/1488079/Starting%20Systems.pdf (min 9,6 V pri zaganjanju; 12,6 V = 100 %, 12,4 V = 75 %) · confidence: high
+  // Prag 12,2 V (~50 % napolnjenosti) in rumeno območje 9,6–10,0 V ter 2,5 s sta iz naloge / splošne prakse · confidence: medium
+  // Opomba: ATRV meri adapter na pinu 16 z ločljivostjo 0,1 V; poceni kloni lahko odstopajo za ±0,2 V.
+  function crankFindings(a) {
+    const f = [];
+    if (!a) return f;
+    if (a.restV != null && a.restV < 12.2) {
+      f.push(F('yellow', `Akumulator v mirovanju ${fmt(a.restV)} V`,
+        'Napolnjen akumulator ima okoli 12,6 V. Pod 12,2 V je napolnjen le približno do polovice – akumulator je star, izpraznjen ali kaj prazni baterijo, ko avto stoji.'));
+    }
+    if (a.minV == null) {
+      f.push(F('info', 'Napetosti pri zagonu ni bilo mogoče izmeriti', 'Adapter ni javljal napetosti (ATRV). Test zagona ni ocenjen.'));
+      return f;
+    }
+    if (a.crankDetected || a.started) {
+      if (a.minV < 9.6) f.push(F('red', `Napetost pri zagonu ${fmt(a.minV)} V`,
+        'Med zaganjanjem napetost pade pod 9,6 V – akumulator je šibak (ali slab stik / kabli). Pozimi avto morda ne bo vžgal; računaj na nov akumulator.'));
+      else if (a.minV < 10.0) f.push(F('yellow', `Napetost pri zagonu ${fmt(a.minV)} V`,
+        'Napetost med zaganjanjem je na meji (9,6–10 V). Akumulator je verjetno že izrabljen – preveri ga s testerjem.'));
+    }
+    if (!a.started) {
+      f.push(F('info', 'Motor se ni zagnal v 10 s', a.crankDetected
+        ? `Zaganjalnik je vrtel (najnižja napetost ${fmt(a.minV)} V), motor pa se ni zagnal. Ponovi test; če se ponovi, gre za težavo z gorivom, vžigom ali imobilizatorjem.`
+        : 'Ni bilo zaznati zaganjanja. Ponovi test in zaženi motor takoj po navodilu.'));
+      return f;
+    }
+    if (a.crankMs != null && a.crankMs > 2500) {
+      f.push(F('yellow', `Zaganjanje traja ${fmt(a.crankMs / 1000)} s`,
+        'Zdrav motor vžge v 1–2 sekundah. Dolgo zaganjanje pomeni šibak akumulator ali zaganjalnik ali težavo z dovodom goriva (črpalka, vbrizg, pri dizlu svečke).'));
+    }
+    return f;
+  }
+
+  // Polnjenje. base/loaded: { volts:[V], rpms:[rpm] }
+  function analyseLoad(base, loaded) {
+    const bv = avg(base && base.volts), lv = avg(loaded && loaded.volts);
+    const br = avg(base && base.rpms), lr = avg(loaded && loaded.rpms);
+    return {
+      baseV: bv == null ? null : r2(bv), loadV: lv == null ? null : r2(lv),
+      dropV: bv != null && lv != null ? r2(bv - lv) : null,
+      baseRpm: br == null ? null : Math.round(br), loadRpm: lr == null ? null : Math.round(lr),
+      rpmDrop: br != null && lr != null ? Math.round(br - lr) : null,
+    };
+  }
+
+  // source: https://www.autozone.com/diy/alternator/how-to-test-the-alternator-and-charging-system (13,5–14,5 V delovno; test z lučmi, ventilatorjem, gretjem stekla) · confidence: medium
+  // source: https://aa1car.com/library/charging_checks.htm (preverjanje pod obremenitvijo) · confidence: medium
+  // Pragovi 13,2 / 15,0 / padec 0,5 V / 13,0 V so iz naloge. Pozor: "pametni" alternatorji (VW, BMW, Mercedes, Ford …)
+  // namenoma polnijo z ~12,5–13 V, ko je akumulator poln – zato je spodnja meja le rumena in z opombo.
+  function loadFindings(a) {
+    const f = [];
+    if (!a || a.baseV == null) {
+      f.push(F('info', 'Napetosti polnjenja ni bilo mogoče izmeriti', 'Adapter ni javljal napetosti (ATRV).'));
+      return f;
+    }
+    if (a.baseV > 15.0) f.push(F('red', `Napetost polnjenja ${fmt(a.baseV)} V`,
+      'Alternator polni previsoko (nad 15 V). Okvarjen regulator lahko uniči akumulator in elektroniko – popravilo pred prodajo.'));
+    else if (a.baseV < 13.2) f.push(F('yellow', `Napetost polnjenja ${fmt(a.baseV)} V`,
+      'Pri prižganem motorju bi morala biti napetost okoli 13,5–14,5 V. Nižja pomeni šibko polnjenje. Pri novejših avtih s "pametnim" polnjenjem je lahko normalno – preveri v servisu.'));
+    if (a.loadV != null && (a.dropV > 0.5 || a.loadV < 13.0)) {
+      f.push(F('yellow', `Pod obremenitvijo ${fmt(a.loadV)} V – alternator morda šibak`,
+        `Z vklopljenimi lučmi, ventilatorjem, gretjem stekla in klimo je napetost padla s ${fmt(a.baseV)} V na ${fmt(a.loadV)} V. ` +
+        'Zdrav alternator drži nad 13 V. Preveri alternator, jermen in kable.'));
+    }
+    if (a.loadRpm != null && a.baseRpm != null && (a.rpmDrop > 150 || a.loadRpm < 600)) {
+      f.push(F('yellow', `Obrati pod obremenitvijo ${Math.round(a.loadRpm)} vrt/min`,
+        `Ob vklopu porabnikov so obrati padli z ${a.baseRpm} na ${a.loadRpm}/min. Motor bi moral obrate zadržati – možna je umazana dušilna loputa, puščanje zraka ali šibak alternator.`));
+    }
+    if (a.loadV == null) f.push(F('info', 'Meritve pod obremenitvijo ni bilo', 'Napetosti z vklopljenimi porabniki ni bilo mogoče prebrati.'));
+    return f;
+  }
+
+  // Povprečje korekcij goriva iz vzorcev [{stft,ltft,stft2,ltft2}].
+  function avgTrims(samples) {
+    const s = samples || [];
+    const k = key => { const v = avg(s.map(x => x && x[key])); return v == null ? null : r1(v); };
+    return { stft: k('stft'), ltft: k('ltft'), stft2: k('stft2'), ltft2: k('ltft2') };
+  }
+
+  // Interpretacija korekcij goriva v prostem teku in pri 2500/min.
+  // source: https://www.vehicleservicepros.com/industry-news/article/53089875/fuel-trim-finding-a-vacuum-leak-and-performance-issues-using-fuel-trim-data-2018-02-15
+  //   (puščanje vakuuma: pozitivno v prostem teku, pri večjem pretoku skoraj normalno; ±10 % starejše pravilo, ±5 % strožje) · confidence: medium
+  // source: https://www.brakeandfrontend.com/fuel-trim-diagnosis-and-o2-sensor-performance/ · confidence: medium
+  // Uporabljamo ±10 % (manj lažnih alarmov za laika); rdeče pri |skupaj| > 20 % (blizu meje, ko ECU javi P0171/P0172) · confidence: low
+  const TRIM_LIMIT = 10, TRIM_RED = 20, TRIM_NORMAL = 5;
+  function analyseTrims(idle, high) {
+    const tot = (t, a, b) => (t && t[a] != null && t[b] != null) ? r1(t[a] + t[b]) : (t && (t[a] != null || t[b] != null) ? r1((t[a] || 0) + (t[b] || 0)) : null);
+    const banks = [1, 2].map(n => {
+      const a = n === 1 ? 'stft' : 'stft2', b = n === 1 ? 'ltft' : 'ltft2';
+      return { bank: n, idle: tot(idle, a, b), high: tot(high, a, b) };
+    }).filter(x => x.idle != null || x.high != null);
+    if (!banks.length) return { pattern: 'unsupported', bank: null, idleTotal: null, highTotal: null, idle, high };
+    const classify = b => {
+      const i = b.idle, h = b.high;
+      if ((i != null && i < -TRIM_LIMIT) || (h != null && h < -TRIM_LIMIT)) return 'rich';
+      if (i != null && i > TRIM_LIMIT && h != null && h <= TRIM_NORMAL) return 'vacuumLeak';
+      if (i != null && i > TRIM_LIMIT && h != null && h > TRIM_LIMIT) return 'leanBoth';
+      if (i != null && i > TRIM_LIMIT && h == null) return 'leanIdle';
+      if (i != null && i > TRIM_LIMIT) return 'leanIdle'; // h med 5 in 10: delno izboljšanje
+      if (h != null && h > TRIM_LIMIT) return 'leanHigh';
+      return 'ok';
+    };
+    const sev = b => Math.max(Math.abs(b.idle || 0), Math.abs(b.high || 0));
+    const scored = banks.map(b => ({ ...b, pattern: classify(b) }));
+    scored.sort((x, y) => (y.pattern !== 'ok') - (x.pattern !== 'ok') || sev(y) - sev(x));
+    const w = scored[0];
+    return { pattern: w.pattern, bank: w.bank, idleTotal: w.idle, highTotal: w.high, banks: scored, idle, high };
+  }
+
+  function trimFindings(a, cold) {
+    const f = [];
+    if (!a || a.pattern === 'unsupported') {
+      f.push(F('info', 'Korekcije goriva niso na voljo', 'Avto ne javlja korekcij goriva (pogosto pri dizlih). Test mešanice ni ocenjen.'));
+      return f;
+    }
+    const bank = a.banks && a.banks.length > 1 ? ` (vrsta valjev ${a.bank})` : '';
+    const I = sgn(a.idleTotal), H = sgn(a.highTotal);
+    const big = Math.max(Math.abs(a.idleTotal || 0), Math.abs(a.highTotal || 0)) > TRIM_RED;
+    const coldNote = cold ? ' Motor je še hladen, zato je rezultat manj zanesljiv – ponovi na toplem motorju.' : '';
+    switch (a.pattern) {
+      case 'vacuumLeak':
+        f.push(F('yellow', `Korekcija goriva ${I} % v prostem teku${bank} – možen vdor zraka`,
+          `V prostem teku motor dodaja ${I} % goriva, pri 2500/min pa le ${H} %. Tak vzorec navadno pomeni, da motor vleče "tuj" zrak mimo merilnika (počena cev, tesnilo sesalnega kolektorja, odzračevanje ohišja motorja, pokrovček olja).` + coldNote));
+        break;
+      case 'leanBoth':
+        f.push(F(big ? 'red' : 'yellow', `Korekcija goriva ${I} % / ${H} %${bank} – motor dobi premalo goriva`,
+          `Korekcija je visoko pozitivna v prostem teku in pri 2500/min. Možni vzroki: šibka črpalka ali filter goriva, regulator tlaka, umazane šobe ali napačen merilnik zraka (MAF).` + coldNote));
+        break;
+      case 'leanIdle':
+        f.push(F(big ? 'red' : 'yellow', `Korekcija goriva ${I} % v prostem teku${bank}`,
+          'Motor dodaja precej goriva – mešanica je pusta. Možen vdor zraka ali težava z dovodom goriva.' + (a.highTotal == null ? ' Meritve pri 2500/min ni bilo, zato vzroka ni mogoče ločiti.' : '') + coldNote));
+        break;
+      case 'leanHigh':
+        f.push(F(big ? 'red' : 'yellow', `Korekcija goriva ${H} % pri 2500/min${bank}`,
+          'Pri višjih obratih motor dobi premalo goriva – pogosto šibka črpalka goriva, zamašen filter ali merilnik zraka (MAF).' + coldNote));
+        break;
+      case 'rich':
+        f.push(F(big ? 'red' : 'yellow', `Korekcija goriva ${I} % / ${H} %${bank} – mešanica prebogata`,
+          'Motor odvzema gorivo – dobiva ga preveč. Možni vzroki: puščajoče šobe (vbrizgalke), previsok tlak goriva, napačen merilnik zraka (MAF) ali olje v gorivu/hlapih.' + coldNote));
+        break;
+      default:
+        f.push(F('info', `Korekcije goriva v redu (${I} % / ${H} %)`, 'Mešanica goriva in zraka je v normalnih mejah.'));
+    }
+    return f;
+  }
+
+  // MAF v prostem teku: pravilo "g/s ≈ prostornina motorja v litrih ±20 %" (toplo, brez porabnikov).
+  // source: https://www.motor.com/magazine-summary/driveability-corner-august-2010/ · confidence: medium
+  // Velja za bencinske atmosferske motorje; pri dizlu (brez dušilne lopute) ne velja, zato tam ne sodimo.
+  function mafFindings(maf, displacementL, diesel) {
+    if (maf == null) return [];
+    if (!displacementL || diesel) {
+      return [F('info', `Pretok zraka v prostem teku ${fmt(maf, 1)} g/s`, diesel ? 'Pri dizlu tega ne primerjamo s pravilom za bencinske motorje.' : 'Brez podatka o prostornini motorja pretoka ne ocenjujemo.')];
+    }
+    const lo = displacementL * 0.8;
+    if (maf < lo) {
+      return [F('yellow', `Pretok zraka ${fmt(maf, 1)} g/s – merilnik zraka (MAF) morda umazan`,
+        `Za motor ${fmt(displacementL, 1)} l pričakujemo v prostem teku okoli ${fmt(displacementL, 1)} g/s (±20 %). Nizka vrednost pomeni umazan ali okvarjen merilnik zraka ali vdor zraka mimo njega.`)];
+    }
+    return [F('info', `Pretok zraka v prostem teku ${fmt(maf, 1)} g/s`, `Pričakovano za ${fmt(displacementL, 1)} l motor.`)];
+  }
+
+  // Preklopi ozkopasovne lambda sonde. Histereza 0,3 V / 0,6 V, da šum okoli 0,45 V ne šteje.
+  // Vrzeli > 1 s (izven pasu obratov) se ne štejejo v trajanje.
+  // source: https://www.aa1car.com/library/o2sensor.htm (bogato ~0,9 V, pusto ≤0,2 V; pri 2500/min večtočkovni vbrizg 5–7 preklopov/s) · confidence: medium
+  const O2_LO = 0.3, O2_HI = 0.6, O2_MIN_PER_10S = 3, O2_MIN_MS = 5000;
+  function countO2Switches(samples) {
+    const s = (samples || []).filter(p => p && p.v != null).sort((a, b) => a.t - b.t);
+    let state = null, switches = 0, durationMs = 0, minV = null, maxV = null;
+    for (let i = 0; i < s.length; i++) {
+      const v = s[i].v;
+      minV = minV == null ? v : Math.min(minV, v); maxV = maxV == null ? v : Math.max(maxV, v);
+      if (i > 0) { const dt = s[i].t - s[i - 1].t; if (dt > 0 && dt <= 1000) durationMs += dt; }
+      const st = v >= O2_HI ? 'rich' : v <= O2_LO ? 'lean' : null;
+      if (st && state && st !== state) switches++;
+      if (st) state = st;
+    }
+    return { switches, durationMs, per10s: durationMs > 0 ? r1(switches * 10000 / durationMs) : null,
+      n: s.length, minV, maxV };
+  }
+
+  // N = 3 preklope na 10 s: zdrava sonda preklopi 5–7× na sekundo (aa1car), a adapter vzorči le ~3–10 Hz, zato
+  // je štetje podcenjeno (aliasing). Mrtva/lena sonda ostane na eni strani in da ~0. Prag 3/10 s je namenoma nizek,
+  // da ne dobimo lažnih alarmov · confidence: low
+  function o2Findings(o2, cold) {
+    if (!o2) return [];
+    if (o2.durationMs < O2_MIN_MS || o2.n < 10) {
+      return [F('info', 'Lambda sonda ni ocenjena', 'Pri 2500/min je bilo premalo meritev lambda sonde.')];
+    }
+    if (o2.per10s < O2_MIN_PER_10S) {
+      return [F(cold ? 'info' : 'yellow', `Lambda sonda preklaplja ${fmt(o2.per10s, 0)}× / 10 s`,
+        `Prednja lambda sonda pri 2500/min skoraj ne preklaplja (napetost ${fmt(o2.minV, 2)}–${fmt(o2.maxV, 2)} V). Zdrava sonda niha med ~0,1 in ~0,9 V večkrat na sekundo. Sonda je verjetno lena ali okvarjena.` +
+        (cold ? ' Motor je še hladen – ponovi na toplem motorju.' : ''))];
+    }
+    return [F('info', `Lambda sonda preklaplja (${fmt(o2.per10s, 0)}× / 10 s)`, 'Prednja lambda sonda se normalno odziva.')];
+  }
+
+  // Prosti tek: std > 25/min ali največji odmik > 100/min -> rumeno (pragovi iz naloge · confidence: low).
+  function idleFindings({ stats, coolant }) {
+    if (!stats) return [F('info', 'Prostega teka ni bilo mogoče izmeriti', 'Avto ne javlja obratov.')];
+    const f = [];
+    const cold = coolant != null && coolant < 70;
+    if (cold) f.push(F('info', `Motor je še hladen (${coolant} °C)`, 'Hladen motor ima višje in manj mirne obrate. Ocene prostega teka niso zanesljive – ponovi, ko hladilna tekočina doseže vsaj 70–80 °C.'));
+    if (stats.std > 25 || stats.maxDev > 100) {
+      f.push(F(cold ? 'info' : 'yellow', `Prosti tek nemiren (±${fmt(stats.std, 0)}/min, odmik do ${stats.maxDev}/min)`,
+        `Povprečno ${stats.mean}/min, nihanje ${stats.min}–${stats.max}/min. Prosti tek je nemiren (vžig, nosilci motorja, dušilna loputa).` +
+        (cold ? ' Motor je še hladen, zato je to lahko normalno.' : '')));
+    } else {
+      f.push(F('info', `Prosti tek miren (${stats.mean}/min, ±${fmt(stats.std, 0)})`, 'Obrati v prostem teku so stabilni.'));
+    }
+    return f;
+  }
+
+  // ---------- Testi ----------
+
+  async function crankTest(ctx) {
+    const E = env(ctx), T = E.timing;
+    const findings = [];
+    const pre = await engineRunning(E);
+    if (pre.running) {
+      findings.push(F('info', 'Test zagona preskočen – motor že teče', `Obrati ${pre.rpm}/min. Za test zagona ugasni motor in ponovi.`));
+      return { data: { skipped: 'running', rpm: pre.rpm }, findings };
+    }
+    const rest = [];
+    for (let i = 0; i < T.restReads && !E.cancelled(); i++) { const v = await readVolt(E); if (v != null) rest.push(v); }
+    const restV = rest.length ? r1(avg(rest)) : null;
+
+    const volts = [], rpms = [];
+    const t0 = E.now();
+    let promptDoneT = null, startT = null, minSeen = restV, rpmSupported = pre.rpm != null, cancelled = false;
+    let stop = false;
+    E.step('Zaženi motor – merim napetost …', 10);
+
+    const loop = (async () => {
+      while (!stop) {
+        if (E.cancelled()) { cancelled = true; break; }
+        const v = await readVolt(E);
+        const tv = E.now() - t0;
+        if (v != null) { volts.push({ t: tv, v }); if (minSeen == null || v < minSeen) minSeen = v; }
+        const raw = await E.send('010C');
+        const rpm = decodePid(raw, 0x0C);
+        const tr = E.now() - t0;
+        if (rpm != null) { rpms.push({ t: tr, rpm }); rpmSupported = true; }
+        if (startT == null) {
+          const dropped = restV != null && minSeen != null && restV - minSeen >= 0.8;
+          if (rpm != null && rpm > 400) startT = tr;
+          else if (!rpmSupported && dropped && v != null && v > restV + 0.5) startT = tv;
+          // spomin: dokler čakamo, obdrži le zadnjih ~5 s pred padcem
+          if (!dropped && volts.length > 400) { volts.splice(0, volts.length - 200); rpms.splice(0, Math.max(0, rpms.length - 200)); }
+        }
+        const t = E.now() - t0;
+        if (startT != null && t - startT >= T.afterStartMs) break;
+        if (startT == null && promptDoneT != null && t - promptDoneT > T.crankTimeoutMs) break;
+        if (T.pollMs) await E.sleep(T.pollMs);
+      }
+    })();
+
+    await E.prompt('Zaženi motor zdaj. Ko se motor prižge (ali če se ne), tapni Naprej. Ne pritiskaj plina in ne vklapljaj porabnikov.');
+    promptDoneT = E.now() - t0;
+    await loop;
+    stop = true;
+
+    const a = analyseCrank({ restV, volts, rpms, afterStartMs: T.afterStartMs });
+    const data = Object.assign({}, a, {
+      curve: downsample(volts, 300).map(p => ({ t: Math.round(p.t), v: p.v })),
+      rpmCurve: downsample(rpms.map(p => ({ t: Math.round(p.t), v: p.rpm })), 100).map(p => ({ t: p.t, rpm: p.v })),
+      samples: volts.length,
+    });
+    if (cancelled) { data.cancelled = true; return { data, findings }; }
+    findings.push(...crankFindings(a));
+    if (a.started && !findings.some(f => f.level !== 'info')) {
+      findings.push(F('info', `Zagon v redu (${fmt(a.minV)} V, ${fmt((a.crankMs || 0) / 1000)} s)`, 'Akumulator in zaganjalnik delujeta normalno.'));
+    }
+    E.step('Test zagona končan', 100);
+    return { data, findings };
+  }
+
+  // Zbira ATRV + 010C za ms milisekund.
+  async function collect(E, ms, label) {
+    const volts = [], rpms = [];
+    const t0 = E.now();
+    while (E.now() - t0 < ms) {
+      if (E.cancelled()) return { volts, rpms, cancelled: true };
+      const v = await readVolt(E); if (v != null) volts.push(v);
+      const r = await readPid(E, 0x0C); if (r != null) rpms.push(r);
+      if (label) E.step(`${label}: ${v == null ? '?' : fmt(v)} V, ${r == null ? "?" : Math.round(r)} vrt/min`);
+      if (E.timing.pollMs) await E.sleep(E.timing.pollMs);
+      if (!volts.length && !rpms.length && E.now() - t0 < 1) await E.sleep(50); // zaščita pred mrtvo zanko
+    }
+    return { volts, rpms };
+  }
+
+  async function notRunning(E, name) {
+    const st = await engineRunning(E);
+    if (st.running === false) return { data: { skipped: 'engineOff', rpm: st.rpm }, findings: [F('info', `${name} preskočen – motor ne teče`, 'Za ta test mora motor teči v prostem teku.')] };
+    return null;
+  }
+
+  async function loadTest(ctx) {
+    const E = env(ctx), T = E.timing;
+    const skip = await notRunning(E, 'Test alternatorja'); if (skip) return skip;
+    E.step('Merim napetost polnjenja …', 10);
+    const base = await collect(E, T.chargeMeasureMs, 'Polnjenje');
+    if (base.cancelled) return { data: { cancelled: true }, findings: [] };
+    await E.prompt('Vklopi porabnike: dolge luči, ventilator gretja na največ, gretje zadnjega stekla in klimo. Nato tapni Naprej.');
+    const t1 = E.now();
+    while (E.now() - t1 < T.loadSettleMs) {
+      if (E.cancelled()) return { data: { cancelled: true }, findings: [] };
+      const v = await readVolt(E);
+      E.step(`Čakam, da se napetost ustali … ${v == null ? '?' : fmt(v)} V`, 50);
+      if (v == null) await E.sleep(Math.min(500, T.loadSettleMs));
+      else if (T.pollMs) await E.sleep(T.pollMs);
+    }
+    const loaded = await collect(E, T.chargeMeasureMs, 'Pod obremenitvijo');
+    await E.prompt('Izklopi vse porabnike (luči, ventilator, gretje stekla, klimo). Nato tapni Naprej.');
+    if (loaded.cancelled) return { data: { cancelled: true }, findings: [] };
+    const a = analyseLoad(base, loaded);
+    const findings = loadFindings(a);
+    if (!findings.some(f => f.level !== 'info')) findings.push(F('info', `Polnjenje v redu (${fmt(a.baseV)} V, pod obremenitvijo ${fmt(a.loadV)} V)`, 'Alternator drži napetost tudi z vklopljenimi porabniki.'));
+    E.step('Test alternatorja končan', 100);
+    return { data: a, findings };
+  }
+
+  async function readTrims(E, sup) {
+    const o = {};
+    if (has(sup, 0x06)) o.stft = await readPid(E, 0x06);
+    if (has(sup, 0x07)) o.ltft = await readPid(E, 0x07);
+    if (sup && sup.has(0x08)) o.stft2 = await readPid(E, 0x08);
+    if (sup && sup.has(0x09)) o.ltft2 = await readPid(E, 0x09);
+    return o;
+  }
+
+  async function rpm2500Test(ctx) {
+    const E = env(ctx), T = E.timing;
+    const st = await engineRunning(E);
+    if (st.running === false) return { data: { skipped: 'engineOff' }, findings: [F('info', 'Test 2500/min preskočen – motor ne teče', 'Za ta test mora motor teči.')] };
+    if (st.rpm == null) return { data: { skipped: 'noRpm' }, findings: [F('info', 'Test 2500/min preskočen', 'Avto ne javlja obratov, zato test ni mogoč.')] };
+    const sup = await supportedSet(E);
+    const coolant = await readPid(E, 0x05);
+    const fuelSys = has(sup, 0x03) ? await readPid(E, 0x03) : null;
+    const cold = coolant != null && coolant < 70;
+
+    // 1) prosti tek: korekcije + MAF
+    E.step('Merim mešanico v prostem teku …', 5);
+    const idleS = [], mafS = [];
+    const t0 = E.now();
+    while (E.now() - t0 < T.idleTrimMs) {
+      if (E.cancelled()) return { data: { cancelled: true }, findings: [] };
+      const tr = await readTrims(E, sup);
+      idleS.push(tr);
+      if (has(sup, 0x10)) { const m = await readPid(E, 0x10); if (m != null) mafS.push(m); }
+      if (!Object.values(tr).some(x => x != null) && !mafS.length) await E.sleep(250);
+      else if (T.pollMs) await E.sleep(T.pollMs);
+    }
+    const idle = avgTrims(idleS);
+    const mafIdle = mafS.length ? r2(avg(mafS)) : null;
+
+    // 2) 2500/min
+    const doO2 = !ctx.diesel && sup != null && sup.has(0x14);
+    await E.prompt('Drži plin, da bodo obrati okoli 2500, 30 sekund. Tapni Naprej in pritisni plin – na zaslonu vidiš obrate.');
+    const highS = [], o2S = [];
+    let inBandMs = 0, lastT = null, lastIn = false, i = 0;
+    const t1 = E.now();
+    let rpmNow = null;
+    while (inBandMs < T.rpmHoldMs && E.now() - t1 < T.rpmHoldMaxMs) {
+      if (E.cancelled()) return { data: { cancelled: true }, findings: [] };
+      rpmNow = await readPid(E, 0x0C);
+      const t = E.now();
+      const inBand = rpmNow != null && rpmNow >= 2200 && rpmNow <= 2800;
+      if (inBand && lastIn && lastT != null && t - lastT <= 1000) inBandMs += t - lastT;
+      lastT = t; lastIn = inBand;
+      const hint = rpmNow == null ? '' : rpmNow < 2200 ? ' – več plina' : rpmNow > 2800 ? ' – manj plina' : ' – drži';
+      E.step(`Obrati: ${rpmNow == null ? '?' : Math.round(rpmNow)}${hint}`, Math.min(100, Math.round(inBandMs * 100 / T.rpmHoldMs)));
+      if (inBand) {
+        if (doO2) { const o = await readPid(E, 0x14); if (o) o2S.push({ t: E.now() - t1, v: o.volts }); }
+        // korekcije po ena na cikel, da lambda sonda ostane hitro vzorčena
+        const keys = ['stft', 'ltft'].concat(sup && sup.has(0x08) ? ['stft2'] : [], sup && sup.has(0x09) ? ['ltft2'] : []);
+        const k = keys[i++ % keys.length];
+        const p = { stft: 0x06, ltft: 0x07, stft2: 0x08, ltft2: 0x09 }[k];
+        if (has(sup, p)) { const v = await readPid(E, p); if (v != null) highS.push({ [k]: v }); }
+      }
+      if (rpmNow == null) await E.sleep(250);
+      else if (T.pollMs) await E.sleep(T.pollMs);
+    }
+    await E.prompt('Spusti plin in pusti motor v prostem teku. Tapni Naprej.');
+    const high = highS.length ? avgTrims(highS) : null;
+    const trims = analyseTrims(idle, high);
+
+    const findings = [];
+    if (inBandMs < T.rpmHoldMs * 0.5) {
+      findings.push(F('info', `Obrati 2500/min držani le ${fmt(inBandMs / 1000, 0)} s`, 'Za zanesljiv rezultat drži obrate med 2200 in 2800 vsaj 30 sekund. Ponovi test.'));
+    }
+    if (cold) findings.push(F('info', `Motor je še hladen (${coolant} °C)`, 'Mešanica in lambda sonda delujeta pravilno šele na toplem motorju – rezultati so okvirni.'));
+    findings.push(...trimFindings(trims, cold).map(f => cold && f.level === 'yellow' ? Object.assign(f, { level: 'info' }) : f));
+    findings.push(...mafFindings(mafIdle, ctx.displacementL, ctx.diesel));
+    let o2;
+    if (ctx.diesel) o2 = { skipped: 'diesel' };
+    else if (!doO2) o2 = { skipped: 'unsupported' }; // npr. širokopasovna sonda (PID 24+) – ni ocenjeno
+    else { o2 = countO2Switches(o2S); findings.push(...o2Findings(o2, cold)); }
+
+    E.step('Test 2500/min končan', 100);
+    return { data: { coolant, fuelSystem: fuelSys, closedLoop: fuelSys == null ? null : fuelSys === 2, idle, high, trims,
+      mafIdle, displacementL: ctx.displacementL || null, inBandMs, o2 }, findings };
+  }
+
+  async function idleStabilityTest(ctx) {
+    const E = env(ctx), T = E.timing;
+    const st = await engineRunning(E);
+    if (st.running === false) return { data: { skipped: 'engineOff' }, findings: [F('info', 'Test prostega teka preskočen – motor ne teče', 'Za ta test mora motor teči v prostem teku.')] };
+    if (st.rpm == null) return { data: { skipped: 'noRpm' }, findings: [F('info', 'Prostega teka ni bilo mogoče izmeriti', 'Avto ne javlja obratov.')] };
+    const coolant = await readPid(E, 0x05);
+    // počakaj, da obrati padejo na prosti tek
+    const ts = E.now();
+    while (E.now() - ts < T.settleMs) {
+      if (E.cancelled()) return { data: { cancelled: true }, findings: [] };
+      await readPid(E, 0x0C);
+      if (T.pollMs) await E.sleep(T.pollMs);
+    }
+    const samples = [];
+    const t0 = E.now();
+    while (E.now() - t0 < T.idleMs) {
+      if (E.cancelled()) return { data: { cancelled: true }, findings: [] };
+      const r = await readPid(E, 0x0C);
+      if (r != null) samples.push({ t: E.now() - t0, rpm: r });
+      else await E.sleep(250);
+      E.step(`Prosti tek: ${r == null ? "?" : Math.round(r)} vrt/min`, Math.round((E.now() - t0) * 100 / T.idleMs));
+      if (T.pollMs) await E.sleep(T.pollMs);
+    }
+    const stats = rpmStats(samples);
+    return { data: { coolant, stats, samples: samples.slice(0, 400) }, findings: idleFindings({ stats, coolant }) };
+  }
+
+  // Zaporedje: zagon (motor ugasnjen) -> alternator -> 2500/min (najprej prosti tek) -> prosti tek (najtoplejši motor).
+  async function runAllChecks(ctx) {
+    const E = env(ctx);
+    const data = {}, findings = [];
+    const tests = [['crankTest', crankTest], ['loadTest', loadTest], ['rpm2500Test', rpm2500Test], ['idleStabilityTest', idleStabilityTest]];
+    for (const [name, fn] of tests) {
+      if (E.cancelled()) { data.cancelled = true; break; }
+      let r;
+      try { r = await fn(ctx); } catch (e) { r = { data: { error: String(e && e.message || e) }, findings: [F('info', 'Test ni uspel', `${name}: ${e && e.message || e}`)] }; }
+      data[name] = r.data; findings.push(...r.findings);
+      if (r.data && r.data.cancelled) { data.cancelled = true; break; }
+      if (name === 'crankTest' && r.data && r.data.skipped !== 'running' && r.data.started === false && r.data.minV != null) break; // ni zagona
+    }
+    if (E.cancelled()) data.cancelled = true;
+    return { data, findings };
+  }
+
+  // ---------- Simulator s časovnim potekom ----------
+  // Navidezna ura: vsak ukaz premakne čas za 30–50 ms, sleep() ga premakne takoj -> testi tečejo v trenutku.
+  // prompt(text) simulira uporabnika: "Zaženi" -> zaganjanje, "Vklopi porabnike" -> obremenitev, "2500" -> plin, "Spusti" -> prosti tek.
+  const SIM_SCEN = {
+    healthy: { rest: 12.6, crankMin: 10.4, crankPlat: 10.8, crankMs: 1000, run: 14.2, loadRun: 14.0, idle: 790, idleJit: 8, idleDip: 0, loadRpm: -20,
+      stftIdle: 0.8, ltftIdle: 2.3, stftHigh: -0.5, ltftHigh: 2.0, maf: 1.6, cool: 88, o2Healthy: true, starts: true },
+    faulty: { rest: 12.3, crankMin: 9.2, crankPlat: 9.6, crankMs: 3000, run: 14.0, loadRun: 12.8, idle: 780, idleJit: 35, idleDip: 160, loadRpm: -30,
+      stftIdle: 4, ltftIdle: 10, stftHigh: -8, ltftHigh: 10, maf: 1.5, cool: 88, o2Healthy: true, starts: true },
+    noStart: { rest: 12.5, crankMin: 10.2, crankPlat: 10.7, crankMs: 4000, run: 14.2, loadRun: 14.0, idle: 790, idleJit: 8, idleDip: 0, loadRpm: 0,
+      stftIdle: 0, ltftIdle: 0, stftHigh: 0, ltftHigh: 0, maf: 1.6, cool: 20, o2Healthy: true, starts: false },
+  };
+  const SIM_PIDS = [0x01, 0x03, 0x04, 0x05, 0x06, 0x07, 0x0C, 0x0D, 0x0F, 0x10, 0x13, 0x14, 0x20];
+
+  function simTransport(scenario = 'healthy') {
+    const s = SIM_SCEN[scenario] || SIM_SCEN.healthy;
+    const h = (n, w = 2) => Math.max(0, Math.round(n)).toString(16).toUpperCase().padStart(w, '0');
+    let t = 0, k = 0, crankAt = null, runAt = null, crankEnd = null, load = false, throttle = false, running = false;
+    const log = [];
+    function phase() {
+      if (running) return 'run';
+      if (crankAt != null && t >= crankAt) {
+        if (s.starts && t >= crankAt + s.crankMs) { running = true; runAt = crankAt + s.crankMs; return 'run'; }
+        if (!s.starts && t >= crankEnd) return 'off';
+        return 'crank';
+      }
+      return 'off';
+    }
+    function volts() {
+      const p = phase();
+      if (p === 'off') return crankEnd != null && t >= crankEnd ? s.rest - 0.2 : s.rest;
+      if (p === 'crank') return t - crankAt < 150 ? s.crankMin : s.crankPlat;
+      const since = t - (runAt || 0);
+      const target = load ? s.loadRun : s.run;
+      return since < 1500 ? 13.4 + (target - 13.4) * since / 1500 : target;
+    }
+    function rpm() {
+      const p = phase();
+      if (p === 'off') return 0;
+      if (p === 'crank') return 220;
+      if (throttle) return 2500 + 60 * Math.sin(k * 0.7);
+      const since = t - (runAt || 0);
+      if (since < 2000) return s.idle + 400 * (1 - since / 2000); // nadvrtanje ob zagonu
+      let r = s.idle + s.idleJit * Math.sin(k * 0.9) + (load ? s.loadRpm : 0);
+      if (s.idleDip && k % 15 === 0) r -= s.idleDip;
+      return r;
+    }
+    const trimB = v => h(v * 128 / 100 + 128);
+    function answer(c) {
+      if (c === 'ATRV') return volts().toFixed(1) + 'V';
+      if (c.startsWith('AT')) return 'OK';
+      const m = /^01([0-9A-F]{2})$/.exec(c);
+      if (!m) return '?';
+      const p = parseInt(m[1], 16);
+      const ph = phase();
+      if (p === 0x00) {
+        const b = [0, 0, 0, 0];
+        SIM_PIDS.forEach(x => { b[(x - 1) >> 3] |= 0x80 >> ((x - 1) & 7); });
+        return '4100' + b.map(x => h(x)).join('');
+      }
+      if (!SIM_PIDS.includes(p)) return 'NO DATA';
+      if (ph === 'crank' && scenario === 'faulty' && t - crankAt < 400) return 'NO DATA'; // ECU se resetira med zaganjanjem
+      const run = ph === 'run';
+      switch (p) {
+        case 0x03: return '4103' + (run ? '02' : '00') + '00';
+        case 0x05: return '4105' + h(s.cool + 40);
+        case 0x06: return '4106' + trimB(run ? (throttle ? s.stftHigh : s.stftIdle) + 0.5 * Math.sin(k) : 0);
+        case 0x07: return '4107' + trimB(run ? (throttle ? s.ltftHigh : s.ltftIdle) : s.ltftIdle);
+        case 0x0C: return '410C' + h(rpm() * 4, 4);
+        case 0x10: return '4110' + h((run ? (throttle ? 9.5 : s.maf) : 0) * 100, 4);
+        case 0x13: return '411303';
+        case 0x14: { const v = run ? (Math.floor(k / 2) % 2 ? 0.78 : 0.15) : 0.45; return '4114' + h(v * 200) + '80'; }
+        case 0x01: return '41010007E500';
+        case 0x04: return '4104' + h(run ? 55 : 0);
+        case 0x0D: return '410D00';
+        case 0x0F: return '410F' + h(20 + 40);
+        case 0x20: return '412000000000';
+        default: return 'NO DATA';
+      }
+    }
+    return {
+      log,
+      now: () => t,
+      sleep: async ms => { t += ms; },
+      setRunning(v) { running = !!v; runAt = t - 60000; },
+      prompt(text) {
+        if (/Zaženi/.test(text)) { crankAt = t + 500; crankEnd = crankAt + s.crankMs; }
+        else if (/Vklopi porabnike/.test(text)) load = true;
+        else if (/Izklopi/.test(text)) load = false;
+        else if (/2500/.test(text)) throttle = true;
+        else if (/Spusti/.test(text)) throttle = false;
+        t += 300; // uporabnik tapne Naprej
+        return Promise.resolve();
+      },
+      async send(cmd) {
+        const c = String(cmd).replace(/\s+/g, '').toUpperCase();
+        log.push(c);
+        t += c === 'ATRV' ? 30 : 50;
+        k++;
+        return answer(c) + '\r\r>';
+      },
+    };
+  }
+
+  const api = {
+    crankTest, loadTest, rpm2500Test, idleStabilityTest, runAllChecks,
+    analyseCrank, crankFindings, analyseLoad, loadFindings, avgTrims, analyseTrims, trimFindings,
+    mafFindings, countO2Switches, o2Findings, rpmStats, idleFindings, downsample, decodePid,
+    simTransport, DEFAULT_TIMING,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.OBDChecks = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>// Globlji pregled po znamkah: branje proizvajalčevih podatkov (UDS 0x22 ReadDataByIdentifier).
+// SAMO BRANJE. Pošilja izključno ukaze "22xxxx" in nastavitve adapterja (ATSH, ATCRA, ATCEA, ATFC..).
+// Nikoli: 0x10 (seja), 0x2E, 0x31, 0x14, 0x11, 0x27, 0x28, 0x85, mod 04.
+// Deluje v brskalniku (window.OBDBrands) in v Node (module.exports) za teste.
+//
+// VSI identifikatorji spodaj so iz skupnostnih virov in NISO bili preizkušeni na pravem avtu.
+// Glavni vir je OBDb (https://github.com/OBDb, podatki CC BY-SA 4.0 – navedi vir, če jih distribuiraš).
+(function (root) {
+  'use strict';
+
+  const OBD = (typeof module !== 'undefined' && module.exports) ? require('./core.js') : root.OBD;
+
+  // ---------- Viri ----------
+  const S = {
+    golf: 'https://github.com/OBDb/Volkswagen-Golf',
+    passat: 'https://github.com/OBDb/Volkswagen-Passat',
+    tiguan: 'https://github.com/OBDb/Volkswagen-Tiguan',
+    touran: 'https://github.com/OBDb/Volkswagen-Touran',
+    transporter: 'https://github.com/OBDb/Volkswagen-Transporter',
+    octavia: 'https://github.com/OBDb/Skoda-Octavia',
+    leon: 'https://github.com/OBDb/Seat-Leon',
+    q3: 'https://github.com/OBDb/Audi-Q3',
+    a3: 'https://github.com/OBDb/Audi-A3',
+    a4: 'https://github.com/OBDb/Audi-A4',
+    a6: 'https://github.com/OBDb/Audi-A6',
+    bmw: 'https://github.com/OBDb/BMW',
+    bmw1: 'https://github.com/OBDb/BMW-1-Series',
+    bmw3: 'https://github.com/OBDb/BMW-3-Series',
+    bmw5: 'https://github.com/OBDb/BMW-5-Series',
+    x5: 'https://github.com/OBDb/BMW-X5',
+    mini: 'https://github.com/OBDb/MINI-Cooper',
+    t6: 'https://www.t6forum.com/threads/vw-t6-custom-pid-codes-for-dpf.33964/',
+    gtd: 'https://github.com/SaulGoodman1337/Golf7_GTD_Torque_Custom_PIDS',
+    wifikit: 'https://github.com/blizniukp/WIFI_kit_32_dpf',
+    ashLimits: 'https://community.dieselschrauber.org/en/viewtopic.php?p=143178',
+    sootRegen: 'https://www.seatcupra.net/forums/threads/vag-dpf-values-after-clean-forced-regen.478252/',
+    injSpec: 'https://community.dieselschrauber.org/en/viewtopic.php?p=247129',
+    elm: 'https://www.scantool.net/scantool/downloads/103/elm327dsh.pdf',
+    ovms: 'https://lists.openvehicles.com/archives/list/ovmsdev@lists.openvehicles.com/message/IMLSGRPCPG53OQ7I36WI3XIPTD7E6SOH/',
+  };
+  const src = (...k) => k.map(x => S[x]).join(' ');
+
+  // ---------- Krmilniki ----------
+  // VAG: 11-bitni CAN naslovi diagnostike. BMW: 6F1 + razširjeni naslov (ISO-TP extended addressing).
+  const MODULES = {
+    VAG: {
+      engine: { reqId: '7E0', resId: '7E8', sl: 'krmilnik motorja' },
+      gearbox: { reqId: '7E1', resId: '7E9', sl: 'krmilnik menjalnika' },
+      cluster: { reqId: '714', resId: '77E', sl: 'armaturna plošča' },
+      gateway: { reqId: '710', resId: '77A', sl: 'vmesnik (gateway) / upravljanje energije' },
+      abs: { reqId: '713', resId: '77D', sl: 'ABS / ESP' },
+    },
+    BMW: {
+      dme: { reqId: '6F1', resId: '612', ext: '12', sl: 'krmilnik motorja (DME/DDE)' },
+      kombi: { reqId: '6F1', resId: '660', ext: '60', sl: 'armaturna plošča (KOMBI)' },
+      body: { reqId: '6F1', resId: '640', ext: '40', sl: 'karoserijski modul (FEM/BDC)' },
+      egs: { reqId: '6F1', resId: '618', ext: '18', sl: 'krmilnik menjalnika (EGS)' },
+    },
+  };
+
+  // ---------- Tabela identifikatorjev ----------
+  // Ena vrstica = en podatek. Več vrstic z istim "key" = nadomestne različice (prva veljavna zmaga).
+  // formula: "[u|s]<bitov>[le][@odmik] (op število)*", operacije od leve proti desni.
+  // len: točna dolžina podatkov (za DID z več zapisi). diesel: samo pri dizlih.
+  const ROWS = [];
+  function row(brand, module, did, key, name, slovenianName, formula, unit, source, confidence, extra) {
+    const m = MODULES[brand][module];
+    ROWS.push(Object.assign({ brand, module, reqId: m.reqId, resId: m.resId, ext: m.ext || null, did, key, name,
+      slovenianName, formula, unit, source, confidence }, extra || {}));
+  }
+  const ODO = { min: 1, max: 2000000 };
+
+  // --- VAG: krmilnik motorja 7E0/7E8 ---
+  // source: OBDb Golf/Octavia/Passat/A4/A3/Leon/Tiguan/Touran/Transporter + t6forum (n10n, 00 E1 01 → 57601) · confidence: high
+  row('VAG', 'engine', '295A', 'odo.engine', 'Odometer (ECM)', 'Kilometri v krmilniku motorja', 'u24', 'km',
+    src('golf', 'octavia', 'passat', 'a4', 'tiguan', 't6'), 'high', Object.assign({ len: 3 }, ODO));
+  // source: OBDb Audi-A6 (4-bajtni zapis istega DID) · confidence: low
+  row('VAG', 'engine', '295A', 'odo.engine', 'Odometer (ECM, 32-bit)', 'Kilometri v krmilniku motorja', 'u32', 'km',
+    src('a6'), 'low', Object.assign({ len: 4 }, ODO));
+  // source: OBDb Passat, A4 ("Odometer, high resolution") · confidence: medium
+  row('VAG', 'engine', '1160', 'odo.engine', 'Odometer, high resolution', 'Kilometri v krmilniku motorja', 'u32 / 1000', 'km',
+    src('passat', 'a4'), 'medium', ODO);
+
+  // DPF, MQB/MLB EDC17 C64 & podobni (2014+). V OBDb brez zahteve po razširjeni seji ("din").
+  // source: OBDb Audi-Q3 (dbg), Passat (2014+), A4 (dbg), Tiguan · confidence: medium
+  const DPF_MQB = src('q3', 'passat', 'a4', 'tiguan');
+  row('VAG', 'engine', '1ABE', 'dpf.sootMeas', 'DPF soot mass measured', 'DPF: izmerjene saje', 's16 / 100', 'g', DPF_MQB, 'medium', { diesel: true, min: -5, max: 300 });
+  row('VAG', 'engine', '2609', 'dpf.sootCalc', 'DPF soot mass calculated', 'DPF: izračunane saje', 's16 / 100', 'g', DPF_MQB, 'medium', { diesel: true, min: -5, max: 300 });
+  row('VAG', 'engine', '1ABA', 'dpf.kmSinceRegen', 'DPF distance since last regeneration', 'DPF: km od zadnje regeneracije', 'u16 / 10', 'km', DPF_MQB, 'medium', { diesel: true, min: 0, max: 6553 });
+  row('VAG', 'engine', '1AC3', 'dpf.hSinceRegen', 'DPF time since last regeneration', 'DPF: ur od zadnje regeneracije', 'u16 * 127.998 / 65535', 'h', DPF_MQB, 'medium', { diesel: true, min: 0, max: 128 });
+  row('VAG', 'engine', '1ABD', 'dpf.ash', 'DPF oil ash mass', 'DPF: pepel (iz olja)', 'u32 * 0.0011921 / 10000', 'g', DPF_MQB, 'medium', { diesel: true, min: 0, max: 512 });
+  row('VAG', 'engine', '1ABF', 'dpf.ashLimit', 'DPF ash load limit', 'DPF: dovoljena meja pepela', 'u16 * 78.125 / 10000', 'g', DPF_MQB, 'medium', { diesel: true, min: 0, max: 512 });
+  row('VAG', 'engine', '1ABB', 'dpf.sootLimitService', 'DPF charge limit for service regeneration while driving', 'DPF: meja saj za servisno regeneracijo', 'u16 * 100 / 10000', 'g', DPF_MQB, 'medium', { diesel: true, min: 0, max: 655 });
+  row('VAG', 'engine', '1AC9', 'dpf.interruptedRegens', 'DPF statistics: number of interrupted regenerations', 'DPF: prekinjene regeneracije', 'u8', 'število', DPF_MQB, 'medium', { diesel: true });
+  // DPF, EA288 EU6 (npr. T6 CXEB, 2018). Samo kot nadomestek.
+  // source: t6forum (n10n, posnet promet, 0BBF→30.07 g), OBDb Tiguan, A6 (dbg) · confidence: medium
+  row('VAG', 'engine', '208C', 'dpf.sootMeas', 'DPF soot mass measured (EU6)', 'DPF: izmerjene saje', 's16 / 100', 'g', src('t6', 'tiguan', 'a6'), 'medium', { diesel: true, min: -5, max: 300 });
+  // source: t6forum (n10n); OBDb Tiguan navaja isti DID kot GPF brez skale · confidence: low
+  row('VAG', 'engine', '208B', 'dpf.sootCalc', 'DPF soot mass calculated (EU6)', 'DPF: izračunane saje', 'u16 / 100', 'g', src('t6'), 'low', { diesel: true, min: 0, max: 300 });
+  // source: t6forum (2 bajta, /10) · OBDb Tiguan, A6 (4 bajti, /1000) · confidence: low
+  row('VAG', 'engine', '208D', 'dpf.kmSinceRegen', 'DPF distance since regeneration (EU6, 16-bit)', 'DPF: km od zadnje regeneracije', 'u16 / 10', 'km', src('t6'), 'low', { diesel: true, len: 2, min: 0, max: 6553 });
+  row('VAG', 'engine', '208D', 'dpf.kmSinceRegen', 'DPF distance since regeneration (EU6, 32-bit)', 'DPF: km od zadnje regeneracije', 'u32 / 1000', 'km', src('tiguan', 'a6'), 'low', { diesel: true, len: 4, min: 0, max: 20000 });
+  // source: t6forum (08A0 → 22.08 g), OBDb Tiguan (u16/100) · confidence: low
+  row('VAG', 'engine', '406C', 'dpf.ash', 'DPF oil ash mass (EU6)', 'DPF: pepel (iz olja)', 'u16 / 100', 'g', src('t6', 'tiguan'), 'low', { diesel: true, len: 2, min: 0, max: 512 });
+
+  // Odstopanje količine vbrizga po valjih (PQ35/PQ46 CR TDI, EDC17). Za MQB ni najdenega vira.
+  // source: OBDb Q3 (≤2018), Passat, A3, A6, Leon, Tiguan, Transporter · confidence: medium
+  const INJ = src('q3', 'passat', 'a3', 'leon', 'tiguan', 'transporter');
+  [['10FF', 1], ['1105', 2], ['1100', 3], ['1104', 4]].forEach(([did, n]) => {
+    row('VAG', 'engine', did, 'inj.cyl' + n, 'Injection amount deviation cylinder ' + n, 'Odstopanje vbrizga, valj ' + n,
+      's16 / 100', 'mg/takt', INJ, 'medium', { diesel: true, min: -50, max: 50 });
+  });
+
+  // source: OBDb Q3, Passat, A4, Octavia, Leon, Tiguan, Transporter; GTD repo (preizkušeno na Golf 7 GTD) · confidence: high
+  row('VAG', 'engine', '11BE', 'temps.engineOil', 'Engine oil temperature', 'Temperatura motornega olja', 'u16 / 10 - 273.1', '°C',
+    src('q3', 'passat', 'octavia', 'leon', 'tiguan', 'gtd'), 'high', { min: -40, max: 200 });
+  // source: OBDb Leon, Tiguan (7E0 202F) · confidence: medium
+  row('VAG', 'engine', '202F', 'temps.engineOil', 'Engine oil temperature (7E0 202F)', 'Temperatura motornega olja', 'u16 / 10 - 273.1', '°C',
+    src('leon', 'tiguan'), 'medium', { min: -40, max: 200 });
+
+  // --- VAG: menjalnik 7E1/7E9 ---
+  // Vrstni red bajtov je v virih sporen (Q3/Passat/Tiguan: big-endian; A3/Leon/Touran: "blsb").
+  // Neverjetna vrednost (>2 mio km) izloči napačen vrstni red.
+  // source: OBDb Q3, Passat, Tiguan · confidence: medium
+  row('VAG', 'gearbox', '3841', 'odo.gearbox', 'Odometer (TCM)', 'Kilometri v krmilniku menjalnika', 'u32 / 10', 'km', src('q3', 'passat', 'tiguan'), 'medium', ODO);
+  // source: OBDb A3, Leon, Touran (little-endian) · confidence: medium
+  row('VAG', 'gearbox', '3841', 'odo.gearbox', 'Odometer (TCM, little-endian)', 'Kilometri v krmilniku menjalnika', 'u32le / 10', 'km', src('a3', 'leon', 'touran'), 'medium', ODO);
+  // Zapis je sporen: OBDb A3/A6/Leon/Transporter/Passat/A4 "A-40"; t6forum in GTD repo "A"; Q3/Tiguan/Touran 16-bit.
+  // source: OBDb A3, A6, Leon, Passat, A4 · confidence: low
+  row('VAG', 'gearbox', '2104', 'temps.gearboxOil', 'DSG/ATF oil temperature', 'Temperatura olja menjalnika', 'u8 - 40', '°C',
+    src('a3', 'a6', 'leon', 'passat', 'a4'), 'low', { len: 1, min: -40, max: 200 });
+  // source: OBDb Q3, Tiguan, Touran (16-bit, blsb) · confidence: low
+  row('VAG', 'gearbox', '2104', 'temps.gearboxOil', 'DSG/ATF oil temperature (16-bit)', 'Temperatura olja menjalnika', 's16le', '°C',
+    src('q3', 'tiguan', 'touran'), 'low', { len: 2, min: -40, max: 200 });
+
+  // --- VAG: armaturna plošča 714/77E ---
+  // source: OBDb Octavia, Q3 (2019+), Leon, Tiguan (2016+), A6; A4 (dbg); Passat zahteva din=03 · confidence: medium
+  row('VAG', 'cluster', '2203', 'odo.cluster', 'Odometer (dashboard)', 'Kilometri v armaturni plošči', 'u24', 'km',
+    src('octavia', 'q3', 'leon', 'tiguan', 'a6'), 'medium', Object.assign({ len: 3 }, ODO));
+  // source: OBDb Q3 (≤2018, PQ35), Tiguan (≤2015), Touran · confidence: medium
+  row('VAG', 'cluster', '2203', 'odo.cluster', 'Odometer (dashboard, PQ35, 10 km steps)', 'Kilometri v armaturni plošči', 'u16 * 10', 'km',
+    src('q3', 'tiguan', 'touran'), 'medium', Object.assign({ len: 2 }, ODO));
+  // source: OBDb Q3, Octavia, Leon, Tiguan · confidence: medium
+  row('VAG', 'cluster', '202F', 'temps.engineOilCluster', 'Oil temperature (dashboard)', 'Temperatura olja (armatura)', 'u8 - 58', '°C',
+    src('q3', 'octavia', 'leon', 'tiguan'), 'medium', { min: -40, max: 197 });
+  // Servisni intervali. source: OBDb Skoda-Octavia (edini vir) · confidence: low
+  [
+    ['2243', 'oilKmSince', 'Oil change service: distance since last service', 'Servis olja: km od zadnjega', 'u24', 'km'],
+    ['2244', 'oilDaysSince', 'Oil change service: days since last service', 'Servis olja: dni od zadnjega', 'u16', 'dni'],
+    ['22A0', 'oilKmInterval', 'Oil change service: distance interval', 'Servis olja: interval km', 'u16 * 100', 'km'],
+    ['22A1', 'oilDaysInterval', 'Oil change service: interval in days', 'Servis olja: interval dni', 'u16', 'dni'],
+    ['22A6', 'inspKmSince', 'Inspection service: distance since last service', 'Pregled: km od zadnjega', 'u16 * 100', 'km'],
+    ['22A7', 'inspDaysSince', 'Inspection service: days since last service', 'Pregled: dni od zadnjega', 'u16', 'dni'],
+    ['22A4', 'inspKmInterval', 'Inspection service: distance interval', 'Pregled: interval km', 'u16 * 100', 'km'],
+    ['22A5', 'inspDaysInterval', 'Inspection service: interval in days', 'Pregled: interval dni', 'u16', 'dni'],
+  ].forEach(([did, k, n, sn, f, u]) => row('VAG', 'cluster', did, 'service.' + k, n, sn, f, u, src('octavia'), 'low',
+    { min: 0, max: u === 'km' ? 200000 : 3650 }));
+
+  // --- VAG: gateway / upravljanje energije 710/77A ---
+  // source: OBDb Q3, A3, Leon, Tiguan, Touran (bajt 0 = temperatura, bajti 1-3 = km); Passat navaja "-40" (verjetno napaka) · confidence: medium
+  row('VAG', 'gateway', '2A0A', 'odo.gateway', 'Odometer (gateway)', 'Kilometri v vmesniku (gateway)', 'u24@1', 'km',
+    src('q3', 'a3', 'leon', 'tiguan', 'touran'), 'medium', ODO);
+  // source: OBDb Golf, Q3, Passat, Octavia, A4, A3, A6, Leon, Tiguan, Touran, Transporter · confidence: medium
+  const BAT = src('golf', 'q3', 'passat', 'octavia', 'a4', 'leon', 'tiguan');
+  row('VAG', 'gateway', '2A0C', 'battery.soc', 'Battery state of charge', 'Napolnjenost akumulatorja', 'u8', '%', BAT, 'medium', { min: 0, max: 100 });
+  row('VAG', 'gateway', '2A07', 'battery.voltage', 'Battery voltage', 'Napetost akumulatorja', 'u16 / 1000 + 4', 'V', BAT, 'medium', { min: 4, max: 20 });
+  row('VAG', 'gateway', '2A10', 'battery.restVoltage', 'Battery voltage at rest', 'Napetost akumulatorja v mirovanju', 'u8 / 10 + 9', 'V', BAT, 'medium', { min: 9, max: 20 });
+  row('VAG', 'gateway', '2A0B', 'battery.temp', 'Battery temperature', 'Temperatura akumulatorja', 'u8 - 40', '°C', BAT, 'medium', { min: -40, max: 100 });
+
+  // --- VAG: ABS 713/77D: kilometri ob dogodkih (morajo biti ≤ trenutnim km) ---
+  // source: OBDb Golf, Q3, Passat, Octavia, A3, Leon, Tiguan, Touran · confidence: medium
+  row('VAG', 'abs', '180E', 'odoEvent.absBrakeDry', 'Brake disk drying, odometer at last activation', 'ABS: km ob zadnjem sušenju zavor', 'u24@1', 'km',
+    src('golf', 'q3', 'passat', 'octavia', 'leon', 'tiguan'), 'medium', ODO);
+  // source: OBDb Golf, Q3, Passat, Octavia, A3, Leon, Tiguan, Touran (večokvirni odgovor) · confidence: medium
+  row('VAG', 'abs', '1821', 'odoEvent.tpmsAdapt', 'TPMS odometer reading at last adaptation', 'ABS: km ob zadnji nastavitvi tlaka pnevmatik', 'u32@1', 'km',
+    src('golf', 'q3', 'passat', 'octavia', 'leon', 'tiguan'), 'medium', ODO);
+
+  // --- BMW F/G: 6F1 + razširjeni naslov ---
+  // source: OBDb BMW-3-Series (2011+), BMW-5-Series (2020+), MINI-Cooper · confidence: medium
+  row('BMW', 'dme', '558E', 'odo.engine', 'Odometer, engine computer', 'Kilometri v krmilniku motorja', 'u32', 'km', src('bmw3', 'bmw5', 'mini'), 'medium', ODO);
+  // source: OBDb BMW-3-Series (2016+), BMW-5-Series (2017+), BMW-X5 (2019+) · confidence: medium
+  row('BMW', 'dme', '59A2', 'battery.installKm', 'Mileage at installation of the current battery', 'Km ob registraciji akumulatorja', 'u16 * 10', 'km',
+    src('bmw3', 'bmw5', 'x5'), 'medium', { min: 0, max: 655350 });
+  // Enota/izhodišče dneva ni znano – samo surova vrednost. source: OBDb BMW-3-Series, 5-Series, X5 · confidence: low
+  row('BMW', 'dme', '59A3', 'battery.lastChangeDayRaw', 'Day of the last battery change (raw)', 'Dan zadnje menjave akumulatorja (surovo)', 'u16', 'surovo',
+    src('bmw3', 'bmw5', 'x5'), 'low');
+  // source: OBDb BMW-1-Series, 3-Series, 5-Series, MINI-Cooper (IBS) · confidence: medium
+  const IBS = src('bmw1', 'bmw3', 'bmw5', 'mini');
+  row('BMW', 'dme', '402B', 'battery.ibsTemp', '12V battery temperature', 'Temperatura akumulatorja (IBS)', 's16 / 10', '°C', IBS, 'medium', { min: -40, max: 100 });
+  row('BMW', 'dme', '402B', 'battery.ibsVoltage', '12V battery voltage', 'Napetost akumulatorja (IBS)', 'u16@2 / 4000 + 6', 'V', IBS, 'medium', { min: 6, max: 20 });
+  row('BMW', 'dme', '402B', 'battery.ibsCurrent', '12V battery current', 'Tok akumulatorja (IBS)', 'u16@4 / 12.5 - 200', 'A', IBS, 'medium', { min: -200, max: 1000 });
+  // source: OBDb MINI-Cooper (2015+), drugje dbg · confidence: low
+  row('BMW', 'dme', '5916', 'battery.soc', 'Relative state of charge of the low-voltage battery', 'Napolnjenost akumulatorja', 'u8 / 2', '%', src('mini', 'bmw3'), 'low', { min: 0, max: 100 });
+  // source: OBDb BMW-1-Series, 3-Series, 5-Series, X5, MINI-Cooper · confidence: medium
+  row('BMW', 'kombi', 'D10D', 'odo.cluster', 'Odometer (KOMBI)', 'Kilometri v armaturni plošči', 'u32', 'km', src('bmw1', 'bmw3', 'bmw5', 'x5', 'mini'), 'medium', ODO);
+  // source: OBDb BMW-1/3/5-Series, X5, MINI-Cooper · confidence: medium
+  row('BMW', 'body', '1700', 'odo.body', 'Odometer variant (FEM/BDC)', 'Kilometri v karoserijskem modulu', 'u32', 'km', src('bmw1', 'bmw3', 'bmw5', 'x5', 'mini'), 'medium', ODO);
+  // "low resolution", ×8 km. source: OBDb BMW-1/3/5-Series, X5 · confidence: low
+  row('BMW', 'egs', 'DA23', 'odo.gearbox', 'Odometer, low resolution (EGS)', 'Kilometri v krmilniku menjalnika', 'u32 * 8', 'km', src('bmw1', 'bmw3', 'bmw5', 'x5'), 'low', ODO);
+
+  const IDENTIFIERS = ROWS;
+
+  // Najdeno, a NAMERNO ni vključeno (zahteva razširjeno sejo 0x10 0x03 ali sporni zapisi).
+  const NOT_IMPLEMENTED = [
+    { brand: 'VAG', did: '114E/114F/1156/115E/178C', what: 'DPF saje, km/čas od regeneracije, pepel (starejši PQ35/PQ46 EDC17, ~2008–2014)',
+      why: 'zahteva razširjeno diagnostično sejo 0x10 0x03 (OBDb din=03; WIFI_kit_32_dpf pošlje 10 03)', source: src('q3', 'passat', 'tiguan', 'wifikit') },
+    { brand: 'VAG', did: '224B', what: 'termična obraba olja (armatura)', why: 'Q3 zahteva din=03, drugje ne; preskočeno', source: src('q3', 'golf') },
+    { brand: 'VAG', did: '2089', what: 'DPF čas od regeneracije (EU6)', why: 'viri si nasprotujejo (min vs. h)', source: src('t6', 'tiguan') },
+    { brand: 'VAG', did: '2A0E', what: 'notranja upornost akumulatorja', why: 'viri si nasprotujejo glede formule', source: src('golf', 'q3') },
+    { brand: 'VAG', did: '-', what: 'skupno število regeneracij DPF', why: 'ni najdenega vira (le prekinjene regeneracije 1AC9)', source: '' },
+    { brand: 'VAG', did: '-', what: 'odstopanje vbrizga za MQB (EA288)', why: 'ni najdenega vira', source: '' },
+  ];
+
+  // ---------- Formule ----------
+  const FORMULA_CACHE = {};
+  function parseFormula(str) {
+    if (FORMULA_CACHE[str]) return FORMULA_CACHE[str];
+    const t = String(str).trim().split(/\s+/);
+    const m = /^([us])(8|16|24|32)(le)?(?:@(\d+))?$/.exec(t[0] || '');
+    if (!m) throw new Error('Neveljavna formula: ' + str);
+    const ops = [];
+    for (let i = 1; i < t.length; i += 2) {
+      const op = t[i], num = t[i + 1];
+      if (!/^[*/+-]$/.test(op) || num == null || !/^-?\d+(\.\d+)?$/.test(num)) throw new Error('Neveljavna formula: ' + str);
+      ops.push([op, parseFloat(num)]);
+    }
+    const spec = { signed: m[1] === 's', bits: +m[2], le: !!m[3], at: +(m[4] || 0), ops };
+    FORMULA_CACHE[str] = spec;
+    return spec;
+  }
+
+  function evalFormula(f, bytes) {
+    if (!Array.isArray(bytes)) return null;
+    const s = typeof f === 'string' ? parseFormula(f) : f;
+    const n = s.bits / 8;
+    if (bytes.length < s.at + n) return null;
+    let part = bytes.slice(s.at, s.at + n);
+    if (s.le) part = part.slice().reverse();
+    let v = 0;
+    for (const b of part) v = v * 256 + b;
+    if (s.signed && v >= Math.pow(2, s.bits - 1)) v -= Math.pow(2, s.bits);
+    for (const [op, x] of s.ops) {
+      if (op === '*') v *= x; else if (op === '/') v /= x; else if (op === '+') v += x; else v -= x;
+    }
+    return Math.round(v * 1e6) / 1e6;
+  }
+
+  function decodeRow(r, bytes) {
+    if (!Array.isArray(bytes)) return null;
+    if (r.len != null && bytes.length !== r.len) return null;
+    const v = evalFormula(r.formula, bytes);
+    if (v == null || !isFinite(v)) return null;
+    if (r.min != null && v < r.min) return null;
+    if (r.max != null && v > r.max) return null;
+    return v;
+  }
+
+  // ---------- Odgovori UDS ----------
+  const NRC_NAMES = {
+    0x10: 'generalReject', 0x11: 'serviceNotSupported', 0x12: 'subFunctionNotSupported',
+    0x13: 'incorrectMessageLengthOrInvalidFormat', 0x14: 'responseTooLong', 0x21: 'busyRepeatRequest',
+    0x22: 'conditionsNotCorrect', 0x31: 'requestOutOfRange', 0x33: 'securityAccessDenied',
+    0x78: 'responsePending', 0x7E: 'subFunctionNotSupportedInActiveSession', 0x7F: 'serviceNotSupportedInActiveSession',
+  };
+
+  function bytesOf(hex) {
+    const out = [];
+    for (let i = 0; i + 1 < hex.length; i += 2) out.push(parseInt(hex.substr(i, 2), 16));
+    return out;
+  }
+
+  // Prebere odgovor na "22 <did>": {status:'ok'|'nrc'|'nodata'|'invalid', bytes?, nrc?, nrcName?}
+  function parseUds(raw, did) {
+    const D = String(did).toUpperCase();
+    const hi = parseInt(D.slice(0, 2), 16), lo = parseInt(D.slice(2, 4), 16);
+    const ls = OBD.lines(raw);
+    if (!ls.length) return { status: 'nodata' };
+    let msgs;
+    const framedRe = /^[0-9A-F]:/;
+    if (ls.some(l => framedRe.test(l))) {
+      const lenLine = ls.find(l => /^[0-9A-F]{3}$/.test(l));
+      let b = bytesOf(ls.filter(l => framedRe.test(l)).map(l => l.split(':')[1]).join(''));
+      if (lenLine) b = b.slice(0, parseInt(lenLine, 16));
+      msgs = [b];
+    } else msgs = ls.map(bytesOf);
+    let nrc = null, wrong = false;
+    for (const b of msgs) {
+      for (let i = 0; i <= 3 && i + 2 < b.length; i++) {
+        if (b[i] === 0x62 && b[i + 1] === hi && b[i + 2] === lo) return { status: 'ok', bytes: b.slice(i + 3) };
+        if (b[i] === 0x7F && b[i + 1] === 0x22) {
+          if (b[i + 2] !== 0x78) nrc = b[i + 2];
+          break;
+        }
+        if (b[i] === 0x62) wrong = true;
+      }
+    }
+    if (nrc != null) return { status: 'nrc', nrc, nrcName: NRC_NAMES[nrc] || ('nrc0x' + nrc.toString(16).toUpperCase()) };
+    if (wrong) return { status: 'invalid' };
+    return { status: 'nodata' };
+  }
+
+  // Ali zavrnitev nakazuje, da bi podatek deloval šele v drugi seji (ki je namerno ne odpiramo).
+  const needsOtherSession = p => !!p && p.status === 'nrc' && [0x7E, 0x7F, 0x33].includes(p.nrc);
+
+  // ---------- Branje po tabeli ----------
+  // source: ELM327 datasheet (AT SH, AT CRA, AT FC SH/SD/SM, AT CEA) · confidence: high
+  // source: OVMS (BMW: ATCEA<ea>, ATFCSH6F1, ATFCSD<ea>30..., ATFCSM1) · confidence: medium
+  const isStd = id => /^7E[0-7]$/.test(id);
+
+  async function selectModule(send, r, st) {
+    const cmds = ['ATSH' + r.reqId, 'ATCRA' + r.resId];
+    if (r.ext) cmds.push('ATCEA' + r.ext); else if (st.ext) cmds.push('ATCEA');
+    const needFc = !!r.ext || !isStd(r.reqId);
+    if (needFc) cmds.push('ATFCSH' + r.reqId, 'ATFCSD' + (r.ext || '') + '300000', 'ATFCSM1');
+    else if (st.fc) cmds.push('ATFCSM0');
+    let ok = true;
+    for (const c of cmds) {
+      const res = await send(c);
+      if (/\?|ERROR/i.test(res)) ok = false;
+    }
+    st.ext = !!r.ext; st.fc = needFc;
+    if (r.ext) st.everExt = true;
+    return ok;
+  }
+
+  async function restore(send, st) {
+    const cmds = ['ATFCSM0'];
+    if (st.everExt) cmds.push('ATCEA');
+    cmds.push('ATCRA', 'ATAR', 'ATSH7DF', 'ATH0');
+    for (const c of cmds) await send(c);
+  }
+
+  async function readTable(ctx, rows) {
+    const cancelled = () => !!(ctx.cancelled && ctx.cancelled());
+    const step = ctx.onStep || (() => {});
+    const send = async c => {
+      let r;
+      try { r = await ctx.send(c); } catch (e) { r = 'ERROR ' + (e && e.message); }
+      return String(r == null ? '' : r);
+    };
+    const values = {}, reads = [], missed = [];
+    let adapterProblem = false;
+    const st = { ext: false, fc: false, everExt: false };
+    const mods = [];
+    rows.forEach(r => { if (!mods.includes(r.module)) mods.push(r.module); });
+    try {
+      for (const mod of mods) {
+        if (cancelled()) break;
+        const mrows = rows.filter(r => r.module === mod);
+        const def = MODULES[mrows[0].brand][mod];
+        step('Globlji pregled: ' + def.sl);
+        if (!(await selectModule(send, mrows[0], st))) {
+          adapterProblem = true;
+          mrows.forEach(r => missed.push({ key: r.key, module: mod, did: r.did, reason: 'adapter' }));
+          continue;
+        }
+        const dids = [];
+        mrows.forEach(r => { if (!dids.includes(r.did)) dids.push(r.did); });
+        let misses = 0;
+        for (const did of dids) {
+          const drows = mrows.filter(r => r.did === did);
+          if (drows.every(r => values[r.key] != null)) continue;
+          if (cancelled()) break;
+          if (misses >= 2) { drows.forEach(r => missed.push({ key: r.key, module: mod, did, reason: 'noResponse' })); continue; }
+          const raw = await send('22' + did);
+          const p = parseUds(raw, did);
+          misses = p.status === 'nodata' ? misses + 1 : 0;
+          reads.push({ module: mod, reqId: drows[0].reqId, ext: drows[0].ext, did, status: p.status, nrc: p.nrcName || null,
+            raw: raw.replace(/[\r\n]+/g, ' | ').replace(/>/g, '').trim() });
+          for (const r of drows) {
+            if (values[r.key] != null) continue;
+            const v = p.status === 'ok' ? decodeRow(r, p.bytes) : null;
+            if (v != null) {
+              values[r.key] = { value: v, unit: r.unit, module: mod, did, confidence: r.confidence, name: r.name,
+                slovenianName: r.slovenianName, source: r.source };
+            } else {
+              missed.push({ key: r.key, module: mod, did, reason: p.status === 'nrc' ? p.nrcName : p.status === 'ok' ? 'decode' : p.status,
+                otherSession: needsOtherSession(p) });
+            }
+          }
+        }
+      }
+    } finally {
+      await restore(send, st);
+    }
+    const unavailable = missed.filter((u, i) => values[u.key] == null || u.did !== values[u.key].did)
+      .filter((u, i, a) => a.findIndex(x => x.key === u.key && x.did === u.did) === i);
+    return { values, reads, unavailable, adapterProblem, cancelled: cancelled() };
+  }
+
+  // ---------- Pomožno za besedila ----------
+  const r1 = x => Math.round(x * 10) / 10;
+  const dec = (x, d) => (Math.round(x * Math.pow(10, d)) / Math.pow(10, d)).toFixed(d).replace('.', ',');
+  const fmtKm = n => String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const isNum = x => typeof x === 'number' && isFinite(x);
+  const ODO_LABEL = {
+    engine: 'motor', cluster: 'armaturna plošča', gearbox: 'menjalnik', gateway: 'gateway', body: 'karoserijski modul',
+    manual: 'ročno vpisano', absBrakeDry: 'ABS (sušenje zavor)', tpmsAdapt: 'ABS (nastavitev tlaka pnevmatik)',
+  };
+  const lbl = k => ODO_LABEL[k] || k;
+  const reliable = c => c === 'high' || c === 'medium';
+
+  // ---------- Ocena: kilometri ----------
+  function odometerFindings(odos, odoManual, events) {
+    const f = [];
+    const all = Object.entries(odos || {}).filter(([, o]) => o && isNum(o.value) && o.value > 0);
+    const rel = all.filter(([, o]) => reliable(o.confidence)).map(([k, o]) => [k, o.value]);
+    if (isNum(odoManual) && odoManual > 0) rel.push(['manual', odoManual]);
+    const low = all.filter(([, o]) => !reliable(o.confidence));
+    const list = arr => arr.map(([k, v]) => lbl(k) + ' ' + fmtKm(v) + ' km').join(', ');
+    if (rel.length >= 2) {
+      const vals = rel.map(x => x[1]);
+      const spread = Math.max(...vals) - Math.min(...vals);
+      if (spread > 1000) {
+        f.push({ level: 'red', title: 'Kilometri v krmilnikih se ne ujemajo (razlika ' + fmtKm(spread) + ' km)',
+          detail: 'Različni krmilniki hranijo različne kilometre: ' + list(rel) + '. Možno je previjanje kilometrov ' +
+            'ali zamenjan krmilnik (npr. rabljena armaturna plošča ali menjalnik). Zahtevaj servisno zgodovino in pojasnilo.' });
+      } else {
+        f.push({ level: 'info', title: 'Kilometri v krmilnikih se ujemajo (' + fmtKm(Math.max(...vals)) + ' km)', detail: list(rel) + '.' });
+      }
+    } else if (rel.length === 1) {
+      f.push({ level: 'info', title: 'Kilometri (' + lbl(rel[0][0]) + '): ' + fmtKm(rel[0][1]) + ' km',
+        detail: 'Iz drugih krmilnikov kilometrov ni bilo mogoče prebrati, zato primerjava ni možna.' });
+    }
+    if (low.length) {
+      const vals = rel.map(x => x[1]).sort((a, b) => a - b);
+      const med = vals.length ? vals[Math.floor(vals.length / 2)] : null;
+      for (const [k, o] of low) {
+        if (med != null && Math.abs(o.value - med) > 1000) {
+          f.push({ level: 'yellow', title: 'Kilometri v krmilniku "' + lbl(k) + '" odstopajo (' + fmtKm(o.value) + ' km)',
+            detail: 'Drugi krmilniki kažejo okoli ' + fmtKm(med) + ' km. Ta podatek je manj zanesljiv (zapis ni preverjen), ' +
+              'zato ga preveri z diagnostiko proizvajalca, preden kaj skleneš.' });
+        }
+      }
+    }
+    // Kilometri, zabeleženi ob dogodku, ne morejo biti večji od trenutnih.
+    const ref = (odos && odos.cluster && isNum(odos.cluster.value) && odos.cluster.value > 0) ? odos.cluster.value
+      : (isNum(odoManual) && odoManual > 0) ? odoManual
+      : (rel.length ? Math.min(...rel.map(x => x[1])) : null);
+    if (ref != null) {
+      const over = Object.entries(events || {})
+        .filter(([, o]) => o && isNum(o.value) && o.value > ref + 1000);
+      if (over.length) {
+        const top = Math.max(...over.map(([, o]) => o.value));
+        f.push({ level: 'yellow', title: 'ABS je zabeležil ' + fmtKm(top) + ' km – več kot števec (' + fmtKm(ref) + ' km)',
+          detail: 'Ob dogodkih v preteklosti so bili zapisani višji kilometri, kot jih avto kaže zdaj: ' +
+            over.map(([k, o]) => lbl(k) + ' ' + fmtKm(o.value) + ' km').join(', ') + '. ' +
+            'To je znak previjanja kilometrov ali zamenjanega krmilnika. Podatek ni preverjen na pravem avtu – preveri z diagnostiko proizvajalca.' });
+      }
+    }
+    return f;
+  }
+
+  // ---------- Ocena: DPF ----------
+  // Saje: regeneracija se pri VAG TDI začne pri ~20–24 g (pri T6 ~30 g), "100 %" je ~40–45 g.
+  // source: https://www.seatcupra.net/forums/threads/vag-dpf-values-after-clean-forced-regen.478252/ · confidence: medium
+  // source: https://www.t6forum.com/threads/t6_measured-monitoring-dpf-regeneration-dpf-condition-egr-operation.39401 · confidence: medium
+  const SOOT_YELLOW = 24, SOOT_RED = 40;
+  // Pepel: meja 70 g za 1.6/2.0 CR-TDI (80 g nekateri, 110 g T6, 60 g PD brez aditiva); nad mejo menjava/čiščenje.
+  // source: https://community.dieselschrauber.org/en/viewtopic.php?p=143178 · confidence: medium
+  const ASH_DEFAULT_LIMIT = 70, ASH_RED = 0.9, ASH_YELLOW = 0.7;
+
+  function dpfFindings(d) {
+    d = d || {};
+    const f = [];
+    const soots = [d.sootCalc, d.sootMeas].filter(isNum);
+    const soot = soots.length ? Math.max(...soots) : null;
+    const ash = isNum(d.ash) ? d.ash : null;
+    if (soot == null && ash == null && !isNum(d.kmSinceRegen)) {
+      return [{ level: 'info', title: 'Podatki o filtru delcev (DPF) niso na voljo',
+        detail: 'Krmilnik motorja teh podatkov ni dal v osnovni diagnostični seji. Pri starejših TDI (približno 2008–2014) so ' +
+          'dostopni le v razširjeni seji, ki je ta aplikacija namerno ne odpira. Stanje DPF preveri s VCDS/OBDeleven.' }];
+    }
+    if (soot != null) {
+      if (soot >= SOOT_RED) {
+        f.push({ level: 'red', title: 'Filter delcev (DPF) poln saj (' + dec(soot, 1) + ' g)',
+          detail: 'Količina saj je nad mejo, pri kateri je filter praktično poln (~40 g). Grozi zamašitev in prisilna ' +
+            'servisna regeneracija ali menjava. Vprašaj, zakaj se regeneracije ne izvajajo (kratke vožnje, okvara senzorja, EGR).' });
+      } else if (soot >= SOOT_YELLOW) {
+        f.push({ level: 'yellow', title: 'Filter delcev (DPF) skoraj poln saj (' + dec(soot, 1) + ' g)',
+          detail: 'Pri tej količini (~24 g) bi moral motor sam začeti regeneracijo. Po daljši vožnji (20+ minut po ' +
+            'avtocesti) ponovi meritev: saje bi morale pasti pod ~5 g. Če ne padejo, je z regeneracijo nekaj narobe.' });
+      }
+    }
+    if (ash != null) {
+      const lim = isNum(d.ashLimit) && d.ashLimit >= 20 && d.ashLimit <= 500 ? d.ashLimit : ASH_DEFAULT_LIMIT;
+      const pct = Math.round(ash / lim * 100);
+      const limTxt = isNum(d.ashLimit) && lim === d.ashLimit ? 'meja tega krmilnika je ' + dec(lim, 0) + ' g'
+        : 'običajna meja za 1.6/2.0 TDI je ~70 g';
+      if (ash >= lim * ASH_RED) {
+        f.push({ level: 'red', title: 'Veliko pepela v filtru delcev (' + dec(ash, 1) + ' g)',
+          detail: 'Pepel iz olja se ne izžge z regeneracijo; ' + limTxt + ' (zdaj ' + pct + ' %). Filter bo kmalu treba ' +
+            'zamenjati ali strojno očistiti – drago popravilo. Upoštevaj pri ceni.' });
+      } else if (ash >= lim * ASH_YELLOW) {
+        f.push({ level: 'yellow', title: 'Precej pepela v filtru delcev (' + dec(ash, 1) + ' g)',
+          detail: 'Pepel iz olja se ne izžge; ' + limTxt + ' (zdaj ' + pct + ' %). Filter se približuje koncu življenjske dobe.' });
+      }
+    }
+    const parts = [];
+    if (soot != null) parts.push(dec(soot, 1) + ' g saj');
+    if (ash != null) parts.push(dec(ash, 1) + ' g pepela');
+    if (isNum(d.kmSinceRegen)) parts.push(fmtKm(d.kmSinceRegen) + ' km od regeneracije');
+    const det = [];
+    if (isNum(d.sootMeas)) det.push('izmerjene saje ' + dec(d.sootMeas, 1) + ' g');
+    if (isNum(d.sootCalc)) det.push('izračunane saje ' + dec(d.sootCalc, 1) + ' g');
+    if (isNum(d.ashLimit)) det.push('meja pepela ' + dec(d.ashLimit, 0) + ' g');
+    if (isNum(d.hSinceRegen)) det.push(dec(d.hSinceRegen, 1) + ' h od zadnje regeneracije');
+    if (isNum(d.interruptedRegens)) det.push('prekinjenih regeneracij: ' + d.interruptedRegens);
+    f.push({ level: 'info', title: 'Filter delcev: ' + parts.join(', '), detail: det.join(', ') + (det.length ? '.' : '') });
+    return f;
+  }
+
+  // ---------- Ocena: injektorji ----------
+  // "Vrednosti pod 2 mg so dobre" (odstopanje v prostem teku). source: https://community.dieselschrauber.org/en/viewtopic.php?p=247129 · confidence: low
+  const INJ_LIMIT = 2.0;
+  function injectorFindings(inj, oilTemp) {
+    const f = [];
+    const cyl = [1, 2, 3, 4].map(n => [n, inj && inj['cyl' + n]]).filter(([, v]) => isNum(v));
+    if (!cyl.length) return f;
+    const cold = isNum(oilTemp) && oilTemp < 70;
+    const sgn = v => (v > 0 ? '+' : '') + dec(v, 2);
+    for (const [n, v] of cyl) {
+      if (Math.abs(v) > INJ_LIMIT) {
+        f.push({ level: cold ? 'info' : 'yellow', title: 'Odstopanje injektorja valj ' + n + ': ' + sgn(v) + ' mg',
+          detail: (cold ? 'Motor še ni ogret (olje ' + dec(oilTemp, 0) + ' °C) – ponovi na ogretem motorju v prostem teku. ' : '') +
+            'Vrednosti do ±2 mg so normalne. Večje odstopanje pomeni, da krmilnik popravlja ta injektor (obraba, puščanje, mehanska napaka). ' +
+            'Pred nakupom naj injektorje preveri serviser.' });
+      }
+    }
+    f.push({ level: 'info', title: 'Odstopanja injektorjev: ' + cyl.map(([, v]) => sgn(v)).join(' / ') + ' mg',
+      detail: 'Merjeno v prostem teku na ogretem motorju je pomembno; normalno do ±2 mg na valj.' });
+    return f;
+  }
+
+  // ---------- Ocena: servis ----------
+  function serviceCompute(s) {
+    s = Object.assign({}, s || {});
+    if (isNum(s.oilKmInterval) && isNum(s.oilKmSince) && s.oilKmInterval > 0) s.oilKmLeft = s.oilKmInterval - s.oilKmSince;
+    if (isNum(s.oilDaysInterval) && isNum(s.oilDaysSince) && s.oilDaysInterval > 0) s.oilDaysLeft = s.oilDaysInterval - s.oilDaysSince;
+    if (isNum(s.inspKmInterval) && isNum(s.inspKmSince) && s.inspKmInterval > 0) s.inspKmLeft = s.inspKmInterval - s.inspKmSince;
+    if (isNum(s.inspDaysInterval) && isNum(s.inspDaysSince) && s.inspDaysInterval > 0) s.inspDaysLeft = s.inspDaysInterval - s.inspDaysSince;
+    return s;
+  }
+
+  function serviceFindings(raw) {
+    const s = serviceCompute(raw);
+    const f = [];
+    const one = (name, km, days) => {
+      if (!isNum(km) && !isNum(days)) return;
+      const left = [isNum(km) ? fmtKm(km) + ' km' : null, isNum(days) ? days + ' dni' : null].filter(Boolean).join(' / ');
+      if ((isNum(km) && km < 0) || (isNum(days) && days < 0)) {
+        const t = isNum(km) && km < 0 ? fmtKm(-km) + ' km' : (-days) + ' dni';
+        f.push({ level: 'yellow', title: name + ' zamuja ' + t,
+          detail: 'Po podatkih armaturne plošče je ' + name.toLowerCase() + ' zapadel. Računaj s stroški servisa ali zahtevaj, da ga prodajalec opravi.' });
+      } else if ((isNum(km) && km < 1500) || (isNum(days) && days < 30)) {
+        f.push({ level: 'info', title: name + ' kmalu (čez ' + left + ')', detail: 'Računaj s stroškom servisa v kratkem.' });
+      } else {
+        f.push({ level: 'info', title: 'Do ' + (name === 'Servis olja' ? 'servisa olja' : 'pregleda') + ': ' + left, detail: 'Podatek iz armaturne plošče.' });
+      }
+    };
+    one('Servis olja', s.oilKmLeft, s.oilDaysLeft);
+    one('Pregled', s.inspKmLeft, s.inspDaysLeft);
+    return f;
+  }
+
+  // ---------- Ocena: akumulator ----------
+  // Prag 50 % je naša ocena (ni iz vira): pod polovico je akumulator izpraznjen ali iztrošen.
+  function batteryFindingsVag(b) {
+    b = b || {};
+    const f = [];
+    const det = [];
+    if (isNum(b.voltage)) det.push('napetost ' + dec(b.voltage, 1) + ' V');
+    if (isNum(b.restVoltage)) det.push('v mirovanju ' + dec(b.restVoltage, 1) + ' V');
+    if (isNum(b.temp)) det.push('temperatura ' + dec(b.temp, 0) + ' °C');
+    if (isNum(b.soc)) {
+      if (b.soc < 50) {
+        f.push({ level: 'yellow', title: 'Akumulator napolnjen le ' + dec(b.soc, 0) + ' %',
+          detail: 'Upravljanje energije v avtu ocenjuje nizko napolnjenost (' + det.join(', ') + '). Akumulator je izpraznjen ' +
+            'ali iztrošen; po daljši vožnji preveri znova ali ga testiraj s testerjem.' });
+      } else {
+        f.push({ level: 'info', title: 'Akumulator: ' + dec(b.soc, 0) + ' % napolnjen', detail: det.join(', ') + (det.length ? '.' : '') });
+      }
+    } else if (det.length) {
+      f.push({ level: 'info', title: 'Akumulator: ' + det[0], detail: det.join(', ') + '.' });
+    }
+    return f;
+  }
+
+  function batteryFindingsBmw(b, odos) {
+    b = b || {};
+    const f = [];
+    const det = [];
+    if (isNum(b.ibsVoltage)) det.push('napetost ' + dec(b.ibsVoltage, 2) + ' V');
+    if (isNum(b.ibsCurrent)) det.push('tok ' + dec(b.ibsCurrent, 1) + ' A');
+    if (isNum(b.ibsTemp)) det.push('temperatura ' + dec(b.ibsTemp, 0) + ' °C');
+    if (isNum(b.soc)) det.push('napolnjenost ' + dec(b.soc, 0) + ' % (nezanesljiv podatek)');
+    const o = odos || {};
+    const ref = [o.cluster, o.engine].find(x => x && isNum(x.value) && x.value > 0);
+    const extra = det.length ? ' Senzor akumulatorja: ' + det.join(', ') + '.' : '';
+    if (isNum(b.installKm)) {
+      if (b.installKm === 0) {
+        f.push({ level: 'info', title: 'Menjava akumulatorja ni registrirana (0 km)',
+          detail: 'Krmilnik nima zapisa o registraciji novega akumulatorja: originalen akumulator ali menjava brez registracije.' + extra });
+      } else if (ref && b.installKm > ref.value + 1000) {
+        f.push({ level: 'yellow', title: 'Registracija akumulatorja pri ' + fmtKm(b.installKm) + ' km je višja od števca (' + fmtKm(ref.value) + ' km)',
+          detail: 'Krmilnik je akumulator registriral pri več kilometrih, kot jih avto kaže zdaj. Možno previjanje kilometrov ali zamenjan krmilnik.' + extra });
+      } else {
+        f.push({ level: 'info', title: 'Akumulator registriran pri ' + fmtKm(b.installKm) + ' km' + (ref ? ' (pred ' + fmtKm(ref.value - b.installKm) + ' km)' : ''),
+          detail: 'BMW mora nov akumulator registrirati v krmilniku. Zapis pove, kdaj je bil nazadnje zamenjan.' + extra });
+      }
+    } else if (det.length) {
+      f.push({ level: 'info', title: 'Akumulator (senzor IBS): ' + det[0], detail: det.join(', ') + '.' });
+    }
+    return f;
+  }
+
+  // ---------- Glavni vstop ----------
+  const VAG_MAKES = ['Volkswagen', 'Audi', 'Škoda', 'Skoda', 'Seat', 'Cupra'];
+  const BMW_MAKES = ['BMW', 'Mini', 'MINI'];
+  function profileFor(make) {
+    if (VAG_MAKES.includes(make)) return 'VAG';
+    if (BMW_MAKES.includes(make)) return 'BMW';
+    return null;
+  }
+
+  const ORDER = { red: 0, yellow: 1, info: 2 };
+  const GROUP = { odo: 'odometers', odoEvent: 'odoEvents', dpf: 'dpf', inj: 'injectors', temps: 'temps', service: 'service', battery: 'battery' };
+
+  async function runBrandChecks(ctx) {
+    ctx = ctx || {};
+    const profile = profileFor(ctx.make);
+    if (!profile) {
+      return { data: {}, findings: [{ level: 'info', title: 'Globlji podatki za to znamko še niso podprti',
+        detail: 'Za znamko ' + (ctx.make || 'neznano') + ' aplikacija zaenkrat bere samo splošne podatke OBD-II.' }] };
+    }
+    const proto = ctx.protocol == null ? '' : String(ctx.protocol).replace(/^A/i, '');
+    if (ctx.isCan === false || (proto && !/^[68]$/.test(proto))) {
+      return { data: { profile, skipped: 'not-can-11bit' }, findings: [{ level: 'info',
+        title: 'Globlji podatki niso na voljo (avto ne uporablja vodila CAN)',
+        detail: 'Proizvajalčeve podatke beremo samo prek 11-bitnega vodila CAN (večina avtov od ~2008).' }] };
+    }
+
+    const rows = IDENTIFIERS.filter(r => r.brand === profile && (!r.diesel || ctx.diesel !== false));
+    const res = await readTable(ctx, rows);
+    const data = { profile, values: res.values, reads: res.reads, unavailable: res.unavailable, notImplemented: NOT_IMPLEMENTED.filter(n => n.brand === profile) };
+    Object.values(GROUP).forEach(g => { data[g] = {}; });
+    for (const [key, v] of Object.entries(res.values)) {
+      const [grp, sub] = key.split('.');
+      const g = GROUP[grp];
+      if (!g) continue;
+      data[g][sub] = (grp === 'odo' || grp === 'odoEvent') ? { value: v.value, confidence: v.confidence, did: v.did, module: v.module } : v.value;
+    }
+    data.service = serviceCompute(data.service);
+    if (data.temps.engineOil == null && data.temps.engineOilCluster != null) data.temps.engineOil = data.temps.engineOilCluster;
+    data.odoManual = isNum(ctx.odoManual) ? ctx.odoManual : null;
+
+    const f = [];
+    if (!res.reads.some(x => x.status === 'ok')) {
+      f.push({ level: 'info', title: res.adapterProblem ? 'Adapter ne podpira ukazov za globlji pregled' : 'Krmilniki niso odgovorili na proizvajalčeve zahteve',
+        detail: res.adapterProblem ? 'Adapter zavrne ukaze za naslavljanje krmilnikov (npr. ATCEA pri BMW). Potreben je novejši adapter (ELM327 v1.4b ali boljši).'
+          : 'Ta avto ali krmilnik ne pozna teh identifikatorjev v osnovni seji. To ni napaka avta.' });
+    }
+    f.push(...odometerFindings(data.odometers, data.odoManual, data.odoEvents));
+    if (profile === 'VAG') {
+      const hasDpf = Object.keys(data.dpf).length > 0;
+      if (ctx.diesel === true || hasDpf) f.push(...dpfFindings(data.dpf));
+      const inj = injectorFindings(data.injectors, data.temps.engineOil);
+      if (!inj.length && ctx.diesel === true) {
+        inj.push({ level: 'info', title: 'Odstopanja injektorjev niso na voljo',
+          detail: 'Za ta motor nimamo preverjenega podatka (znan je le za starejše CR TDI).' });
+      }
+      f.push(...inj);
+      f.push(...serviceFindings(data.service));
+      f.push(...batteryFindingsVag(data.battery));
+      const t = [];
+      if (isNum(data.temps.engineOil)) t.push('motorno olje ' + dec(data.temps.engineOil, 0) + ' °C');
+      if (isNum(data.temps.gearboxOil)) t.push('olje menjalnika ' + dec(data.temps.gearboxOil, 0) + ' °C (nepreverjen zapis)');
+      if (t.length) f.push({ level: 'info', title: 'Temperature: ' + t.join(', '), detail: 'Za meritve injektorjev in DPF naj bo motor ogret (olje nad 70 °C).' });
+    } else {
+      f.push(...batteryFindingsBmw(data.battery, data.odometers));
+    }
+    if (res.cancelled) f.push({ level: 'info', title: 'Globlji pregled prekinjen', detail: 'Prebrani so le delni podatki.' });
+    f.sort((a, b) => ORDER[a.level] - ORDER[b.level]);
+    return { data, findings: f };
+  }
+
+  // ---------- Simulator ----------
+  const hx = (n, bytes) => Math.round(n).toString(16).toUpperCase().padStart(bytes * 2, '0');
+  // ISO-TP prikaz ELM327 (ATH0, ATCAF1): dolžina, okvirji "0:", "1:" ..., polnilo AA.
+  function isoTp(hex) {
+    const b = hex.match(/../g);
+    if (b.length <= 7) return hex;
+    const out = [hx(b.length, 2).slice(1)];
+    for (let i = 0, fr = 0; i < b.length; fr++) {
+      const n = fr === 0 ? 6 : 7;
+      const chunk = b.slice(i, i + n);
+      while (chunk.length < n) chunk.push('AA');
+      out.push((fr & 15).toString(16).toUpperCase() + ':' + chunk.join(''));
+      i += n;
+    }
+    return out.join('\r');
+  }
+  const tpms = (last, prev) => isoTp('621821' + '00' + hx(last, 4) + hx(prev, 4) + hx(prev - 20000, 4) + hx(prev - 40000, 4) +
+    hx(last - 5000, 4) + '00000000'.repeat(3) + '00'.repeat(8));
+
+  function vagSim(o) {
+    return {
+      '7E0': {
+        '22295A': '62295A' + hx(o.odoEngine, 3),
+        '221ABE': '621ABE' + hx(o.sootMeas * 100, 2),
+        '222609': '622609' + hx(o.sootCalc * 100, 2),
+        '221ABA': '621ABA' + hx(o.kmRegen * 10, 2),
+        '221ABD': '621ABD' + hx(o.ash * 8388608, 4),
+        '221ABF': '621ABF' + hx(70 * 128, 2),
+        '221ABB': '621ABB' + hx(2400, 2),
+        '221AC3': '7F2231',
+        '221AC9': '621AC9' + hx(o.interrupted, 1),
+        '2210FF': '6210FF0005', '221105': '621105FFF6', '221100': '621100000C', '221104': '621104FFFB',
+        '2211BE': '6211BE' + hx((85 + 273.1) * 10, 2),
+      },
+      '7E1': {
+        '223841': '623841' + hx(o.odoGearbox * 10, 4),
+        '222104': '6221046E',
+      },
+      '714': {
+        '222203': '622203' + hx(o.odoCluster, 3),
+        '22202F': '62202F93',
+        '222243': '622243' + hx(5000, 3), '222244': '6222440078',
+        '2222A0': '6222A0' + hx(150, 2), '2222A1': '6222A1' + hx(365, 2),
+        '2222A6': '6222A6' + hx(50, 2), '2222A7': '6222A70078',
+        '2222A4': '6222A4' + hx(300, 2), '2222A5': '6222A5' + hx(730, 2),
+      },
+      '710': {
+        '222A0A': '622A0A3C' + hx(o.odoGateway, 3),
+        '222A07': '622A07' + hx((12.6 - 4) * 1000, 2),
+        '222A0C': '622A0C52',
+        '222A10': '622A1023',
+        '222A0B': '622A0B3A',
+      },
+      '713': {
+        '22180E': '62180E00' + hx(o.absBrakeDry, 3),
+        '221821': tpms(o.tpmsLast, o.tpmsLast - 20000),
+      },
+    };
+  }
+
+  const SIM_BY_HEADER = {
+    // VW Golf 7 2.0 TDI, 123.456 km, vse v redu
+    healthy: vagSim({ odoEngine: 123456, odoCluster: 123456, odoGearbox: 123450, odoGateway: 123455,
+      sootMeas: 8.5, sootCalc: 9.2, kmRegen: 245.3, ash: 18, interrupted: 1, absBrakeDry: 123000, tpmsLast: 120000 }),
+    // Ista vrsta avta: saje blizu meje, veliko pepela, armatura previta na 98.000 km
+    faulty: vagSim({ odoEngine: 187400, odoCluster: 98000, odoGearbox: 187380, odoGateway: 187390,
+      sootMeas: 29.8, sootCalc: 31.5, kmRegen: 410, ash: 66, interrupted: 6, absBrakeDry: 186900, tpmsLast: 180000 }),
+    // BMW F30, 123.456 km, akumulator registriran pri 110.000 km
+    bmw: {
+      '6F1:12': {
+        '22558E': '62558E' + hx(123456, 4),
+        '2259A2': '6259A2' + hx(11000, 2),
+        '2259A3': '6259A31A2B',
+        '22402B': '62402B' + hx(200, 2) + hx((12.5 - 6) * 4000, 2) + hx(198 * 12.5, 2),
+        '225916': '7F2231',
+      },
+      '6F1:60': { '22D10D': '62D10D' + hx(123456, 4) + hx(123456, 4) },
+      '6F1:40': { '221700': '621700' + hx(123456, 4) },
+      '6F1:18': { '22DA23': '62DA23' + hx(123456 / 8, 4) },
+    },
+  };
+
+  const flat = byHdr => Object.assign({}, ...Object.values(byHdr));
+  const SIM = { healthy: flat(SIM_BY_HEADER.healthy), faulty: flat(SIM_BY_HEADER.faulty) };
+
+  // Tovarna za simulator, ki upošteva trenutni ATSH (in ATCEA pri BMW).
+  function simTransport(scenario) {
+    const byHdr = SIM_BY_HEADER[scenario] || SIM_BY_HEADER.healthy;
+    let hdr = '7DF', ext = null;
+    return {
+      async send(cmd) {
+        const c = String(cmd).replace(/\s+/g, '').toUpperCase();
+        if (c.startsWith('ATSH')) hdr = c.slice(4);
+        else if (c === 'ATCEA') ext = null;
+        else if (c.startsWith('ATCEA')) ext = c.slice(5);
+        if (c.startsWith('AT')) return 'OK\r\r>';
+        const map = byHdr[ext ? hdr + ':' + ext : hdr] || {};
+        return (map[c] || 'NO DATA') + '\r\r>';
+      },
+    };
+  }
+
+  const api = {
+    runBrandChecks, profileFor, IDENTIFIERS, MODULES, NOT_IMPLEMENTED, NRC_NAMES,
+    parseFormula, evalFormula, decodeRow, parseUds, needsOtherSession, readTable,
+    odometerFindings, dpfFindings, injectorFindings, serviceFindings, serviceCompute, batteryFindingsVag, batteryFindingsBmw,
+    SIM, SIM_BY_HEADER, simTransport,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.OBDBrands = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>// Vmesnik aplikacije: vodenje pregleda, prikaz poročila in zgodovina po VIN.
+{
+  const $ = id => document.getElementById(id);
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const num = (v, unit = '', dec) => v == null ? '–' : Number(v).toLocaleString('sl-SI', { minimumFractionDigits: dec || 0, maximumFractionDigits: dec ?? 1 }) + (unit ? ' ' + unit : '');
+  const KEY = 'obd-pregledi-v1';
+  const LABEL = { green: 'Brez opaženih težav', yellow: 'Preveri pred odkupom', red: 'Resne težave ali skrite napake' };
+
+  // ---------- Shranjevanje ----------
+  let history = [];
+  let storeOk = true;
+  function load() {
+    try { history = JSON.parse(localStorage.getItem(KEY) || '[]'); if (!Array.isArray(history)) history = []; }
+    catch (e) { history = []; storeOk = false; }
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(history)); storeOk = true; }
+    catch (e) { storeOk = false; }
+    $('storeNote').textContent = storeOk
+      ? 'Pregledi so shranjeni v tem brskalniku na tej napravi. Za varnostno kopijo občasno uporabi »Izvozi vse«.'
+      : 'Shranjevanje v tem brskalniku ni na voljo. Poročilo natisni ali izvozi, sicer se izgubi.';
+    renderHistory();
+    checkBackup();
+  }
+
+  // ---------- Vir podatkov ----------
+  const src = $('src');
+  const bt = window.OBDBle && OBDBle.supportedHere();
+  src.innerHTML = '<option value="ble"' + (bt ? '' : ' disabled') + '>Bluetooth OBD adapter</option>' +
+    Object.entries(OBDSim.SCENARIOS).map(([k, s]) => '<option value="sim:' + k + '">Simulator: ' + esc(s.label) + '</option>').join('');
+  src.value = bt ? 'ble' : 'sim:healthy';
+  if (!bt) $('btwarn').textContent = 'Bluetooth tukaj ni na voljo. Za pravi avto odpri aplikacijo v Chromu na Androidu.';
+
+  // ---------- Okno za navodila ----------
+  function prompt(text) {
+    return new Promise(res => {
+      $('modalTxt').textContent = text;
+      $('modal').classList.add('on');
+      $('modalOk').focus();
+      $('modalOk').onclick = () => { $('modal').classList.remove('on'); res(); };
+    });
+  }
+
+  // ---------- Pregled ----------
+  let running = false, cancel = false, transport = null;
+
+  async function start() {
+    if (running) return;
+    $('err').textContent = '';
+    const odoRaw = $('odo').value.replace(/[^\d]/g, '');
+    const odoManual = odoRaw ? parseInt(odoRaw, 10) : null;
+    running = true; cancel = false;
+    $('go').disabled = true; $('stop').classList.remove('hide');
+    try {
+      const v = src.value;
+      if (v === 'ble') {
+        $('stepTxt').textContent = 'Izberi adapter na seznamu (običajno OBDII, vLinker, IOS-Vlink ali podobno).';
+        transport = await OBDBle.connect(() => { if (running) $('err').textContent = 'Povezava z adapterjem je bila prekinjena.'; });
+      } else {
+        transport = OBDSim.create(v.slice(4), { delay: 40 });
+      }
+      const sim = v !== 'ble';
+      const sc = sim ? v.slice(4) : null;
+      // V simulatorju ima vsak del pregleda svoj simulator; na pravem avtu vsi uporabljajo isti adapter.
+      const EXT = { healthy: ['healthy', 'healthy', 'healthy'], cleared: ['healthy', 'healthy', 'faulty'], faulty: ['faulty', 'faulty', 'healthy'], minimal: ['healthy', 'healthy', 'healthy'] };
+      const [dS, cS, bS] = sim ? EXT[sc] : [];
+      const cs = sim ? OBDChecks.simTransport(cS) : null;
+      const checksCtx = ctx => sim
+        ? Object.assign({}, ctx, { send: c => new Promise(r => setTimeout(r, 8)).then(() => cs.send(c)), now: cs.now, sleep: cs.sleep, timing: { pollMs: 0 }, prompt: async t => { await ctx.prompt(t); return cs.prompt(t); } })
+        : Object.assign({}, ctx, { timing: { pollMs: 0 } });
+      const stages = {
+        engineOffStage: $('optDeep').checked ? ctx => OBDDiag.runDeepDiag(sim ? Object.assign({}, ctx, { send: OBDDiag.simTransport(dS).send }) : ctx) : null,
+        startStage: $('optChecks').checked ? ctx => OBDChecks.crankTest(checksCtx(ctx)) : null,
+        runningStage: async ctx => {
+          const data = {}, findings = [];
+          if ($('optChecks').checked) {
+            const c = checksCtx(ctx);
+            for (const n of ['loadTest', 'rpm2500Test', 'idleStabilityTest']) {
+              if (ctx.cancelled()) break;
+              try { const r = await OBDChecks[n](c); data[n] = r.data; findings.push(...r.findings); }
+              catch (e) { findings.push({ level: 'info', title: 'Test ni uspel', detail: n + ': ' + (e && e.message || e) }); }
+            }
+          }
+          if ($('optBrand').checked && !ctx.cancelled()) {
+            ctx.onStep('Globlji podatki znamke');
+            const r = await OBDBrands.runBrandChecks(sim ? Object.assign({}, ctx, { send: OBDBrands.simTransport(bS).send }) : ctx);
+            data.brand = r.data; findings.push(...r.findings);
+          }
+          return { data, findings };
+        },
+      };
+      const rep = await OBD.runInspection(transport, Object.assign({
+        idleSeconds: sim ? Math.min(12, +$('dur').value / 5) : +$('dur').value,
+        sampleMs: sim ? 150 : 1000,
+        odoManual,
+        prompt,
+        cancelled: () => cancel,
+        onStep: (t, p) => { $('stepTxt').textContent = t; if (p != null) $('prog').style.width = p + '%'; },
+      }, stages));
+      // Primerjave z zgodovino: isti avto (zaloga), isti modeli, program krmilnika
+      const prev = rep.vin ? history.find(h => h.vin === rep.vin) : null;
+      const more = OBD.compareWithPrevious(rep, prev).concat(OBD.compareWithSameModel(rep, history));
+      const key = OBD.modelKey(rep);
+      if (rep.extra.deep && rep.extra.deep.calibration && key) {
+        const same = history.filter(h => h.vin !== rep.vin && OBD.modelKey(h) === key && h.extra && h.extra.deep)
+          .map(h => ({ data: { deep: h.extra.deep } }));
+        const cf = OBDDiag.compareCalibration(rep.extra.deep.calibration, same);
+        if (cf) more.push(cf);
+      }
+      if (more.length) rep.result = Object.assign(OBD.combine(rep.result, more, rep.data), { limited: rep.result.limited });
+      if (rep.extra.deep) delete rep.extra.deep.log;
+      rep.id = Date.now().toString(36);
+      rep.note = $('note').value.trim();
+      rep.odoManual = odoManual;
+      rep.source = sim ? 'Simulator' : (transport.name || 'Bluetooth');
+      history.unshift(rep);
+      save();
+      show(rep);
+      $('note').value = ''; $('odo').value = '';
+    } catch (e) {
+      const m = e && e.name === 'NotFoundError' ? 'Izbira adapterja je bila preklicana.' : (e && e.message) || String(e);
+      $('err').textContent = m;
+      $('stepTxt').textContent = 'Pregled ni uspel.';
+    } finally {
+      running = false;
+      $('go').disabled = false; $('stop').classList.add('hide');
+      if (transport) { transport.close(); transport = null; }
+    }
+  }
+  $('go').addEventListener('click', start);
+  $('stop').addEventListener('click', () => { cancel = true; $('stepTxt').textContent = 'Prekinjam ...'; });
+
+  // ---------- Poročilo ----------
+  function verdictHtml(r) {
+    const o = r.result.overall;
+    return '<div class="vlabel">' + esc(LABEL[o]) + '</div>' +
+      '<div class="score">' + r.result.score + '<span style="font-size:.35em"> / 100</span></div>' +
+      '<p>' + esc(r.vinInfo.valid ? r.vinInfo.make + (r.vinInfo.year ? ', letnik ' + r.vinInfo.year : '') : 'VIN ni bil prebran') + '</p>' +
+      (r.result.limited ? '<p><b>Omejen pregled:</b> avto ne daje podatkov o monitorjih in brisanju napak.</p>' : '');
+  }
+
+  function previousOf(r) {
+    if (!r.vin) return [];
+    return history.filter(h => h.vin === r.vin && h.id !== r.id && h.at < r.at);
+  }
+
+  function show(r) {
+    const d = r.data;
+    const hv = $('heroVerdict');
+    hv.className = 'verdict ' + r.result.overall;
+    hv.innerHTML = verdictHtml(r);
+
+    const prev = previousOf(r);
+    const rows = [
+      ['Km od brisanja napak', num(d.kmSinceClear, 'km')],
+      ['Ogrevanja od brisanja', num(d.warmupsSinceClear)],
+      ['Čas motorja od brisanja', d.minSinceClear == null ? '–' : num(Math.round(d.minSinceClear / 60), 'h')],
+      ['Km s prižgano lučko', num(d.kmWithMil, 'km')],
+      ['Km v krmilniku motorja', num(d.odometer, 'km')],
+      ['Km na števcu (vpisano)', num(r.odoManual, 'km')],
+      ['Akumulator (motor ugasnjen)', num(d.voltageOff, 'V', 1)],
+      ['Polnjenje (motor prižgan)', num(d.voltageRun, 'V', 1)],
+      ['Prosti tek', num(d.idle.rpmAvg && Math.round(d.idle.rpmAvg), 'vrt/min')],
+      ['Hladilna tekočina (najvišja)', num(d.idle.coolantMax, '°C')],
+      ['Dolgoročni popravek goriva', num(d.idle.ltft, '%')],
+      ['Kratkoročni popravek goriva', num(d.idle.stft, '%')],
+      ['Obremenitev v prostem teku', num(d.idle.load, '%')],
+      ['Zunanja temperatura', num(d.outsideTemp, '°C')],
+      ['Temperatura olja', num(d.oilTemp, '°C')],
+    ];
+
+    const mons = d.readiness ? d.readiness.monitors : [];
+    const codes = [['Shranjene', d.stored], ['Čakajoče', d.pending], ['Trajne', d.permanent]];
+
+    $('report').innerHTML =
+      '<h2>Poročilo pregleda</h2>' +
+      '<div class="panel"><div class="grid">' +
+        '<div><div class="note">VIN</div><b><code>' + esc(r.vin || 'ni prebran') + '</code></b></div>' +
+        '<div><div class="note">Vozilo</div><b>' + esc(r.vinInfo.valid ? r.vinInfo.make + ' ' + (r.vinInfo.year || '') : '–') + '</b></div>' +
+        '<div><div class="note">Datum</div><b>' + esc(new Date(r.at).toLocaleString('sl-SI')) + '</b></div>' +
+        '<div><div class="note">Vir</div><b>' + esc(r.source || '') + '</b></div>' +
+      '</div>' + (r.note ? '<p style="margin-top:10px"><span class="note">Opomba:</span> ' + esc(r.note) + '</p>' : '') + '</div>' +
+      '<div class="row noprint" style="margin-top:12px">' +
+        '<button id="print">Natisni ali shrani PDF</button><button id="copy">Kopiraj povzetek</button>' +
+        '<span id="copyMsg" class="note"></span></div>' +
+      '<h2>Ugotovitve</h2>' +
+      (r.result.findings.length ? r.result.findings.map(f =>
+        '<div class="find"><span class="dot ' + f.level + '"></span><div><b>' + esc(f.title) + '</b><span class="mute">' + esc(f.detail) + '</span></div></div>').join('')
+        : '<div class="find"><span class="dot green"></span><div><b>Ni opaženih težav</b><span class="mute">Brez kod napak, monitorji končani, akumulator in polnjenje v redu.</span></div></div>') +
+      '<h2>Kode napak</h2><div class="grid">' + codes.map(([n, l]) =>
+        '<div class="panel"><div class="note">' + n + '</div><b style="font-size:22px">' + (l.length ? l.map(esc).join(', ') : 'Ni') + '</b></div>').join('') + '</div>' +
+      '<h2>Monitorji pripravljenosti</h2>' +
+      (mons.length ? '<table><thead><tr><th>Sistem</th><th>Stanje</th></tr></thead><tbody>' + mons.map(m =>
+        '<tr><td>' + esc(m.name) + '</td><td><span class="tag ' + (m.complete ? 'ok">Končan' : 'no">Ni končan') + '</span></td></tr>').join('') + '</tbody></table>'
+        : '<p class="mute">Avto ne poroča stanja monitorjev.</p>') +
+      '<h2>Meritve</h2><table><thead><tr><th>Podatek</th><th>Vrednost</th></tr></thead><tbody>' +
+        rows.map(([a, b]) => '<tr><td>' + esc(a) + '</td><td><b>' + esc(b) + '</b></td></tr>').join('') + '</tbody></table>' +
+      extraHtml(r) +
+      (prev.length ? '<h2>Prejšnji pregledi tega avta</h2>' + prev.map(p =>
+        '<div class="hist"><span class="dot ' + p.result.overall + '"></span><div><b>' + esc(new Date(p.at).toLocaleDateString('sl-SI')) + '</b> · ' + p.result.score + ' / 100 · ' + esc(num(p.data.kmSinceClear, 'km od brisanja')) + '</div><span></span></div>').join('') : '') +
+      '<details style="margin-top:20px"><summary>Surovi odgovori adapterja (za razhroščevanje)</summary><pre>' +
+        esc(r.log.map(l => l[0] + '  →  ' + l[1]).join('\n')) + '</pre></details>';
+
+    $('report').classList.remove('hide');
+    $('print').onclick = () => { try { window.print(); } catch (e) { $('copyMsg').textContent = 'Tiskanje tukaj ni na voljo.'; } };
+    $('copy').onclick = async () => {
+      try { await navigator.clipboard.writeText(summary(r)); $('copyMsg').textContent = 'Kopirano.'; }
+      catch (e) { $('copyMsg').textContent = 'Kopiranje ni uspelo.'; }
+    };
+    $('report').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+
+
+  function extraHtml(r) {
+    const x = r.extra || {};
+    let h = '';
+    const deep = x.deep;
+    if (deep && deep.modules && deep.modules.length) {
+      const mods = deep.modules.filter(m => m.answered || (m.dtcs && m.dtcs.length));
+      h += '<h2>Krmilniki</h2>' + (mods.length ? '<table><thead><tr><th>Krmilnik</th><th>Napake</th></tr></thead><tbody>' + mods.map(m =>
+        '<tr><td>' + esc(m.label) + '</td><td>' + (m.dtcs.length ? m.dtcs.map(d => '<b>' + esc(d.code) + '</b> <span class="note">' + esc(d.state) + '</span>').join('<br>') : '<span class="tag ok">Brez napak</span>') + '</td></tr>').join('') + '</tbody></table>'
+        : '<p class="mute">Noben dodatni krmilnik ni odgovoril.</p>') +
+        '<p class="note">Prebranih ' + mods.length + ' od ' + deep.modules.length + ' preizkušenih naslovov.</p>';
+    }
+    if (deep && deep.misfire && deep.misfire.length) {
+      const max = Math.max(20, ...deep.misfire.map(m => Math.max(m.ewma || 0, m.last || 0)));
+      h += '<h2>Izpadi vžiga po valjih</h2><p class="note">Povprečje zadnjih vožnj (avto ga beleži sam). Zdrav motor ima 0.</p>' + deep.misfire.map(m =>
+        '<div class="row" style="flex-wrap:nowrap;margin:6px 0"><span style="width:5em">Valj ' + m.cyl + '</span><div class="bar" style="flex:1"><i style="width:' + Math.round(100 * (m.ewma || 0) / max) + '%;background:' + ((m.ewma || 0) >= 20 ? 'var(--r)' : (m.ewma || 0) >= 5 ? '#c9a21a' : 'var(--g)') + '"></i></div><b style="width:3em;text-align:end">' + esc(m.ewma ?? '–') + '</b></div>').join('');
+    }
+    const ck = [];
+    const c = x.crank, run = x.running || {};
+    if (c && c.minV != null) ck.push(['Najnižja napetost ob zagonu', num(c.minV, 'V', 1)], ['Čas vrtenja zaganjalnika', c.crankMs == null ? '–' : num(c.crankMs / 1000, 's', 1)]);
+    if (run.loadTest) ck.push(['Polnjenje brez porabnikov', num(run.loadTest.baseV, 'V', 1)], ['Polnjenje s porabniki', num(run.loadTest.loadV, 'V', 1)]);
+    const tr = run.rpm2500Test && run.rpm2500Test.trims;
+    if (tr && tr.idleTotal != null) ck.push(['Popravek goriva v prostem teku', num(tr.idleTotal, '%')], ['Popravek goriva pri 2500 obratih', num(tr.highTotal, '%')]);
+    const st = run.idleStabilityTest && run.idleStabilityTest.stats;
+    if (st && st.n) ck.push(['Nihanje prostega teka', '± ' + num(Math.round(st.std), 'vrt/min') + ' (največ ' + num(Math.round(st.maxDev)) + ')']);
+    if (ck.length) h += '<h2>Testi na mestu</h2><table><tbody>' + ck.map(([a, b]) => '<tr><td>' + esc(a) + '</td><td><b>' + esc(b) + '</b></td></tr>').join('') + '</tbody></table>';
+    const br = run.brand;
+    if (br && br.values && Object.keys(br.values).length) {
+      h += '<h2>Podatki znamke</h2><table><tbody>' + Object.values(br.values).filter(v => v && v.value != null && typeof v.value !== 'object').map(v =>
+        '<tr><td>' + esc(v.slovenianName || v.name) + (v.confidence === 'low' ? ' <span class="note">(nepreverjeno)</span>' : '') + '</td><td><b>' + esc(num(v.value, v.unit || '')) + '</b></td></tr>').join('') + '</tbody></table>' +
+        '<p class="note">Podatki znamke so iz skupnostnih virov (OBDb, CC BY-SA 4.0) in še niso preverjeni na vseh avtih.</p>';
+    }
+    return h;
+  }
+
+  function summary(r) {
+    return ['Pregled vozila ' + (r.vin || '(VIN ni prebran)'),
+      (r.vinInfo.valid ? r.vinInfo.make + ' ' + (r.vinInfo.year || '') : ''),
+      'Ocena: ' + r.result.score + '/100 – ' + LABEL[r.result.overall],
+      ...r.result.findings.filter(f => f.level !== 'info').map(f => '- ' + f.title),
+      'Datum: ' + new Date(r.at).toLocaleString('sl-SI')].filter(Boolean).join('\n');
+  }
+
+  // ---------- Zgodovina ----------
+  function renderHistory() {
+    const q = $('q').value.trim().toUpperCase();
+    const list = history.filter(h => !q || (h.vin || '').includes(q) || (h.note || '').toUpperCase().includes(q));
+    $('histList').innerHTML = list.length ? list.map(h =>
+      '<div class="hist"><span class="dot ' + h.result.overall + '"></span><div><b><code>' + esc(h.vin || 'brez VIN') + '</code></b> ' +
+      esc(h.vinInfo.valid ? h.vinInfo.make + ' ' + (h.vinInfo.year || '') : '') + '<br><span class="note">' + esc(new Date(h.at).toLocaleString('sl-SI')) +
+      ' · ' + h.result.score + ' / 100' + (h.note ? ' · ' + esc(h.note) : '') + '</span></div>' +
+      '<div class="row"><button data-open="' + esc(h.id) + '">Odpri</button><button data-del="' + esc(h.id) + '">Izbriši</button></div></div>').join('')
+      : '<p class="mute">' + (history.length ? 'Ni zadetkov.' : 'Še ni shranjenih pregledov.') + '</p>';
+  }
+  let pendingDel = null;
+  $('histList').addEventListener('click', e => {
+    const o = e.target.closest('[data-open]'), d = e.target.closest('[data-del]');
+    if (o) { const r = history.find(h => h.id === o.dataset.open); if (r) show(r); }
+    if (d) {
+      if (pendingDel !== d.dataset.del) { pendingDel = d.dataset.del; d.textContent = 'Res izbrišem?'; return; }
+      history = history.filter(h => h.id !== pendingDel); pendingDel = null; save(); renderHistory();
+    }
+  });
+  $('q').addEventListener('input', renderHistory);
+
+  // ---------- Varnostna kopija ----------
+  const BKEY = 'obd-zadnja-kopija';
+  const DAY = 86400000;
+  function lastBackup() { try { return +localStorage.getItem(BKEY) || 0; } catch (e) { return 0; } }
+  function checkBackup() {
+    const last = lastBackup();
+    const due = history.length && (!last || Date.now() - last > 7 * DAY);
+    $('backup').classList.toggle('hide', !due);
+    if (due) $('backupTxt').textContent = last
+      ? 'Zadnja varnostna kopija je bila narejena pred ' + Math.floor((Date.now() - last) / DAY) + ' dnevi. Shrani jo na Google Drive ali v računalnik.'
+      : 'Varnostne kopije pregledov še nisi naredil. Če izgubiš telefon ali počistiš Chrome, se pregledi izgubijo.';
+  }
+  async function exportAll() {
+    const name = 'pregledi-vozil-' + new Date().toLocaleDateString('sv-SE') + '.json';
+    const blob = new Blob([JSON.stringify(history, null, 1)], { type: 'application/json' });
+    let done = false;
+    try {
+      const file = new File([blob], name, { type: 'application/json' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); done = true; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    if (!done) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+    try { localStorage.setItem(BKEY, String(Date.now())); } catch (e) { /* brez shranjevanja */ }
+    checkBackup();
+  }
+  $('exp').addEventListener('click', exportAll);
+  $('backupGo').addEventListener('click', exportAll);
+
+  $('imp').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const arr = JSON.parse(await f.text());
+      if (!Array.isArray(arr)) throw new Error();
+      const ids = new Set(history.map(h => h.id));
+      arr.filter(x => x && x.id && x.result && x.data && !ids.has(x.id)).forEach(x => history.push(x));
+      history.sort((a, b) => (a.at < b.at ? 1 : -1));
+      save(); renderHistory();
+    } catch (err) { $('storeNote').textContent = 'Datoteke ni bilo mogoče uvoziti.'; }
+    e.target.value = '';
+  });
+
+  load(); save();
+}
+</script>
+</body>
+</html>
